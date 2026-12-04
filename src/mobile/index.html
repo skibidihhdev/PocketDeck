@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PocketDeck">
+  <meta name="theme-color" content="#0d0d10">
+  <title>PocketDeck</title>
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <form id="pair" hidden>
+    <h1>PocketDeck</h1>
+    <p>Enter the PIN shown on your PC</p>
+    <input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="000000">
+    <button>Connect</button>
+  </form>
+  <section id="deck" hidden>
+    <div id="pages"></div>
+    <nav id="dots"></nav>
+  </section>
+  <div id="confirm" class="overlay" hidden>
+    <div class="sheet">
+      <p id="question"></p>
+      <div><button id="no">Cancel</button><button id="yes">Yes</button></div>
+    </div>
+  </div>
+  <div id="mixer" class="overlay" hidden>
+    <div class="sheet">
+      <div><strong>Volume mixer</strong><button id="done">Done</button></div>
+      <section id="apps"></section>
+    </div>
+  </div>
+  <div id="panel" class="overlay" hidden>
+    <div class="sheet tall">
+      <div><strong id="title"></strong><button id="close">Done</button></div>
+      <form id="finder" hidden><input id="query" type="search" placeholder="Apps, files or websites" autocomplete="off" autocorrect="off" autocapitalize="off"></form>
+      <section id="rows"></section>
+    </div>
+  </div>
+  <div id="notice" class="overlay" hidden>
+    <div class="sheet">
+      <p id="message"></p>
+      <div><span id="more"></span><button id="ok">OK</button></div>
+    </div>
+  </div>
+  <div id="status">Connecting…</div>
+  <script src="/grid.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

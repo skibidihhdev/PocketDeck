@@ -1,0 +1,47 @@
+{
+  "name": "pocketdeck",
+  "productName": "PocketDeck",
+  "version": "0.1.0",
+  "description": "Turn your phone or tablet into a deck for your PC",
+  "author": "PocketDeck",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "local.pocketdeck",
+    "productName": "PocketDeck",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "src/keyboard.ps1",
+      "src/system.ps1"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "extraResources": [
+      {
+        "from": "vendor/vbcable",
+        "to": "vbcable"
+      }
+    ],
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "include": "build/installer.nsh"
+    }
+  }
+}
