@@ -12,6 +12,8 @@ const files = {
   '/style.css': ['style.css', 'text/css'],
   '/app.js': ['app.js', 'text/javascript'],
   '/grid.js': ['grid.js', 'text/javascript'],
+  '/clock.js': ['clock.js', 'text/javascript'],
+  '/clock.css': ['clock.css', 'text/css'],
   '/manifest.json': ['manifest.json', 'application/manifest+json'],
   '/icon.png': ['icon.png', 'image/png']
 }
@@ -106,6 +108,7 @@ function createServer({ store, images, system, panels, readStats = async () => (
         showLabel: b.showLabel !== false,
         decoration: b.action?.type === 'none',
         stat: statKey(b.action),
+        clock: b.action?.type === 'clock' ? { animation: b.action.animation, format: b.action.format, seconds: Boolean(b.action.seconds), date: Boolean(b.action.date), zone: b.action.zone || '', color: b.action.color } : null,
         opens: ['mixer', 'processes', 'clipboard', 'search'].includes(b.action?.type) ? b.action.type : null,
         app: watchedApp(b.action),
         watch: watched(b.action),

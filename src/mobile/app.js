@@ -162,12 +162,15 @@ function drawKey(page, { slot, button: data }) {
   const key = document.createElement('button')
   key.className = 'key'
   key.dataset.slot = slot
-  key.style.backgroundColor = tint(data.color, page.keyOpacity)
+  paintTint(key, data.color, page.keyOpacity)
   if (data.picture) {
     key.classList.add('pictured')
     key.append(pictureNode(data.picture.url, data.picture))
   }
-  if (data.stat || !data.picture) {
+  if (data.clock) {
+    key.classList.add('clocked')
+    key.append(clockNode(data.clock))
+  } else if (data.stat || !data.picture) {
     const icon = document.createElement('b')
     icon.textContent = data.stat ? '--' : data.icon
     if (data.stat) {
@@ -184,7 +187,7 @@ function drawKey(page, { slot, button: data }) {
   if (data.watch) key.dataset.watch = data.watch
   if (data.app) key.dataset.app = data.app
   if (data.loop) key.dataset.loop = data.loop
-  if (data.decoration) key.classList.add('static')
+  if (data.decoration || data.clock) key.classList.add('static')
   else if (data.opens === 'mixer') key.onclick = openMixer
   else if (data.opens) key.onclick = () => openPanel(data.opens)
   else if (!data.stat) key.onclick = () => send({ type: 'press', page: page.id, slot })

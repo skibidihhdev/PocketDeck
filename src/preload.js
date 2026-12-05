@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('deck', {
   clipPickFolder: call('clipPickFolder'),
   clipShow: call('clipShow'),
   onClip: listen('clip'),
+  onAwake: listen('awake'),
   run: call('run'),
   pickFile: call('pickFile'),
   cursor: call('cursor'),

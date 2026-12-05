@@ -1,7 +1,7 @@
 const fs = require('fs')
 const path = require('path')
 const { pathToFileURL } = require('url')
-const { app, clipboard, screen, Notification, globalShortcut, BrowserWindow, Tray, Menu, ipcMain, shell, dialog, nativeImage } = require('electron')
+const { app, clipboard, screen, Notification, globalShortcut, BrowserWindow, Tray, Menu, ipcMain, shell, dialog, nativeImage, nativeTheme } = require('electron')
 const QRCode = require('qrcode')
 const { createStore } = require('./config')
 const { createImages } = require('./images')
@@ -24,7 +24,7 @@ let window = null
 let tray = null
 let quitting = false
 
-const icon = () => nativeImage.createFromPath(path.join(__dirname, 'mobile', 'icon.png'))
+const icon = (name = 'app') => nativeImage.createFromPath(path.join(__dirname, 'icons', `${name}.png`))
 
 function show() {
   window.show()
@@ -270,7 +270,7 @@ async function start() {
     minWidth: 920,
     minHeight: 600,
     show: false,
-    backgroundColor: '#0d0d10',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#ffffff',
     icon: icon(),
     autoHideMenuBar: true,
     webPreferences: {
@@ -292,9 +292,12 @@ async function start() {
     window.hide()
   })
   window.on('closed', () => app.quit())
+  const awake = () => !window.isDestroyed() && window.webContents.send('awake', window.isVisible() && !window.isMinimized())
+  for (const name of ['show', 'hide', 'minimize', 'restore']) window.on(name, awake)
+  window.webContents.once('did-finish-load', awake)
   window.on('minimize', () => store.data.settings.minimizeToTray && window.hide())
 
-  tray = new Tray(icon().resize({ width: 16, height: 16 }))
+  tray = new Tray(icon('tray').resize({ width: 16, height: 16 }))
   tray.setToolTip('PocketDeck')
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open PocketDeck', click: show },

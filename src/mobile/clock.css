@@ -1,0 +1,49 @@
+.clocked { container-type: size; }
+.clock { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh; max-width: 100%; line-height: 1.15; pointer-events: none; }
+.clock i { font-style: normal; }
+.clock-time { display: flex; font-size: min(calc(150cqw / var(--chars)), 46cqh); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.clock-day { font-size: min(8cqw, 15cqh); opacity: .75; white-space: nowrap; }
+.clock-day:empty { display: none; }
+.pictured .clock { text-shadow: 0 1px 8px #000; }
+.cell { position: relative; display: inline-block; text-align: center; perspective: 300px; }
+.cell .glyph { display: inline-block; }
+.cell .leaving { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+
+.anim-fade .entering { animation: clock-fade-in .6s ease both; }
+.anim-fade .leaving { animation: clock-fade-out .6s ease both; }
+.anim-slide .cell { clip-path: inset(0 -2px); }
+.anim-slide .entering { animation: clock-slide-in .45s cubic-bezier(.2, .8, .2, 1) both; }
+.anim-slide .leaving { animation: clock-slide-out .45s cubic-bezier(.2, .8, .2, 1) both; }
+.anim-drop .entering { animation: clock-drop .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+.anim-flip .entering { animation: clock-flip-in .6s ease both; }
+.anim-flip .leaving { animation: clock-flip-out .3s ease-in both; }
+.anim-zoom .entering { animation: clock-zoom-in .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.anim-zoom .leaving { animation: clock-zoom-out .5s ease both; }
+.anim-blur .entering { animation: clock-blur-in .7s ease both; }
+.anim-blur .leaving { animation: clock-blur-out .7s ease both; }
+.anim-wave .cell { animation: clock-wave 1.8s ease-in-out infinite; animation-delay: calc(var(--i) * .12s); }
+.anim-breathe .clock-time { animation: clock-breathe 3.5s ease-in-out infinite; }
+.anim-neon .clock-time { animation: clock-neon 2.4s ease-in-out infinite; }
+.anim-rainbow { color: #ff6b8b !important; animation: clock-rainbow 8s linear infinite; }
+.anim-blink .colon { animation: clock-blink 1s steps(1) infinite; }
+.anim-glitch .entering { animation: clock-glitch .4s steps(2) both; }
+.anim-glitch .clock-time { animation: clock-flicker 5s steps(1) infinite; }
+
+@keyframes clock-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes clock-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes clock-slide-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes clock-slide-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-100%); } }
+@keyframes clock-drop { from { opacity: 0; transform: translateY(-90%); } to { opacity: 1; transform: none; } }
+@keyframes clock-flip-in { 0%, 45% { opacity: 0; transform: rotateX(-90deg); } 100% { opacity: 1; transform: none; } }
+@keyframes clock-flip-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: rotateX(90deg); } }
+@keyframes clock-zoom-in { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+@keyframes clock-zoom-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.9); } }
+@keyframes clock-blur-in { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: none; } }
+@keyframes clock-blur-out { from { opacity: 1; filter: none; } to { opacity: 0; filter: blur(8px); } }
+@keyframes clock-wave { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-18%); } }
+@keyframes clock-breathe { 50% { transform: scale(1.08); opacity: .75; } }
+@keyframes clock-neon { 0%, 100% { text-shadow: 0 0 3px currentColor, 0 0 8px currentColor; } 50% { text-shadow: 0 0 6px currentColor, 0 0 22px currentColor, 0 0 34px currentColor; } }
+@keyframes clock-rainbow { to { filter: hue-rotate(360deg); } }
+@keyframes clock-blink { 50% { opacity: .15; } }
+@keyframes clock-glitch { 0% { transform: translate(-12%, 4%) skewX(20deg); text-shadow: 3px 0 #ff2d6f, -3px 0 #25e6ff; } 50% { transform: translate(8%, -3%); text-shadow: -2px 0 #ff2d6f, 2px 0 #25e6ff; } 100% { transform: none; text-shadow: none; } }
+@keyframes clock-flicker { 92% { opacity: .45; transform: translateX(2px); } 94% { opacity: 1; transform: translateX(-2px); } 96% { transform: none; } }

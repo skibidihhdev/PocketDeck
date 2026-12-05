@@ -11,6 +11,8 @@ Turn your iPhone or iPad into a control deck for your Windows PC. PocketDeck run
 - Soundboard with a volume per sound, optional virtual microphone
 - Volume mixer for individual apps
 - System-wide microphone mute for all apps
+- Animated digital clock keys with timezone support
+- Frosted glass design that follows your light or dark mode
 - Clips: save the last 15 seconds to 5 minutes of your screen and sound with one button
 - Drag to reorder pages and move keys between them
 - Discord: mute, deafen, voice channels, camera and screen share (see limits below)
@@ -65,7 +67,7 @@ npm start
 npm run build
 ```
 
-Run `PocketDeck Setup 0.2.0.exe` from the `dist` folder. The installer is not code-signed, so Windows may show a warning. If you built it yourself, choose **More info > Run anyway**.
+Run `PocketDeck Setup 0.4.0.exe` from the `dist` folder. The installer is not code-signed, so Windows may show a warning. If you built it yourself, choose **More info > Run anyway**.
 
 ### 5. Allow it through the firewall
 

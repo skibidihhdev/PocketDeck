@@ -49,6 +49,21 @@ function applyView(img, { fit = 'cover', zoom = 1, x = 50, y = 50 }) {
   img.style.transform = `scale(${zoom})`
 }
 
+function paintTint(node, color, opacity = 100) {
+  const plain = !color || color.toLowerCase() === '#1c1c22'
+  node.classList.toggle('plain', plain)
+  node.style.setProperty('--tint', opacity / 100)
+  if (plain) {
+    node.style.backgroundColor = ''
+    node.style.color = ''
+    return
+  }
+  const value = parseInt(String(color).slice(1), 16) || 0
+  const light = ((value >> 16) * 299 + ((value >> 8) & 255) * 587 + (value & 255) * 114) / 255000 > .6
+  node.style.backgroundColor = tint(color, opacity)
+  node.style.color = opacity < 50 ? '' : light ? '#1d1d1f' : '#ffffff'
+}
+
 function tint(color, opacity = 100) {
   const value = parseInt(String(color).slice(1), 16) || 0
   return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, ${opacity / 100})`

@@ -2,9 +2,9 @@ const types = [
   ['none', 'Nothing (decoration)'], ['open', 'Open app, file or website'], ['hotkey', 'Hotkey'], ['text', 'Type text'],
   ['media', 'Media and volume'], ['sound', 'Play sound'], ['stopsounds', 'Stop all sounds'], ['obs', 'OBS'], ['discord', 'Discord'],
   ['app', 'Process: start, show or close'], ['window', 'Window: move and resize'], ['processes', 'Open process manager'], ['clipboard', 'Open clipboard history'], ['search', 'Open quick search'], ['clip', 'Clip the last moments'], ['mic', 'Mute microphone (all apps)'], ['volume', 'App volume'], ['mixer', 'Open volume mixer'], ['screenshot', 'Screenshot'], ['power', 'Power'],
-  ['multi', 'Macro / multi-action'], ['hold', 'Hold keys'], ['mouse', 'Mouse'], ['page', 'Switch page'], ['notify', 'Show a reminder'], ['stopmacros', 'Stop all macros'], ['stat', 'System monitor']
+  ['multi', 'Macro / multi-action'], ['hold', 'Hold keys'], ['mouse', 'Mouse'], ['page', 'Switch page'], ['notify', 'Show a reminder'], ['stopmacros', 'Stop all macros'], ['stat', 'System monitor'], ['clock', 'Digital clock']
 ]
-const stepTypes = [...types.filter(([t]) => !['none', 'multi', 'stat', 'mixer', 'processes', 'clipboard', 'search'].includes(t)), ['delay', 'Wait'], ['onlyif', 'Only continue if…']]
+const stepTypes = [...types.filter(([t]) => !['none', 'multi', 'stat', 'clock', 'mixer', 'processes', 'clipboard', 'search'].includes(t)), ['delay', 'Wait'], ['onlyif', 'Only continue if…']]
 const mediaKeys = [['playpause', 'Play / pause'], ['next', 'Next track'], ['previous', 'Previous track'], ['stop', 'Stop'], ['mute', 'Mute'], ['volumeup', 'Volume up'], ['volumedown', 'Volume down']]
 const obsCommands = [['scene', 'Switch scene'], ['record', 'Start / stop recording'], ['stream', 'Start / stop stream'], ['mute', 'Mute / unmute source']]
 
@@ -100,7 +100,7 @@ function fresh(type) {
     open: { target: '' }, hotkey: { keys: '' }, text: { text: '' }, media: { key: 'playpause' },
     sound: { soundId: state.sounds[0]?.id || '' }, obs: { command: 'scene', name: '' },
     mic: { command: 'toggle', scope: 'all' }, clip: { command: 'save', seconds: 0 },
-    multi: { id: crypto.randomUUID(), steps: [], mode: 'times', repeat: 1, gap: 500 }, hold: { keys: '', ms: 500 }, mouse: { command: 'left', at: false, x: 0, y: 0, amount: 3 }, page: { pageId: state.pages[0].id }, notify: { message: '' }, onlyif: { check: 'running', app: '' }, discord: { command: 'mute' }, stat: { stat: 'cpu' }, volume: { app: 'master', command: 'up', step: 5, level: 50 }, screenshot: { target: 'primary', copy: true }, app: { command: 'show', name: '', path: '' }, window: { command: 'left', app: '', x: 0, y: 0, w: 50, h: 100 }, power: { command: 'lock' }, delay: { ms: 500 }
+    multi: { id: crypto.randomUUID(), steps: [], mode: 'times', repeat: 1, gap: 500 }, hold: { keys: '', ms: 500 }, mouse: { command: 'left', at: false, x: 0, y: 0, amount: 3 }, page: { pageId: state.pages[0].id }, notify: { message: '' }, onlyif: { check: 'running', app: '' }, discord: { command: 'mute' }, stat: { stat: 'cpu' }, clock: { animation: 'slide', format: 'auto', seconds: true, date: true, zone: '', color: '#ffffff' }, volume: { app: 'master', command: 'up', step: 5, level: 50 }, screenshot: { target: 'primary', copy: true }, app: { command: 'show', name: '', path: '' }, window: { command: 'left', app: '', x: 0, y: 0, w: 50, h: 100 }, power: { command: 'lock' }, delay: { ms: 500 }
   }
   return { type, ...base[type] }
 }
@@ -162,6 +162,7 @@ function actionFields(action) {
     ]
   }
   if (action.type === 'delay') return [field('Milliseconds', input(action, 'ms', { type: 'number' }))]
+  if (action.type === 'clock') return clockFields(action)
   if (action.type === 'stat') {
     return [
       field('Show', select(monitorTypes, action.stat, v => { action.stat = v; if (v === 'disk') action.drive ||= 'C'; save(); render() })),
@@ -384,17 +385,20 @@ function keyContent(b) {
   if (!b) return [el('span', { textContent: '+' })]
   const image = b.picture && imageById(b.picture.id)
   const stat = b.action.type === 'stat'
+  const clock = b.action.type === 'clock'
   return [
     image && pictureNode(image.url, b.picture),
-    (stat || !image) && el('b', { textContent: stat ? '--' : b.icon }),
+    clock && clockNode(b.action),
+    !clock && (stat || !image) && el('b', { textContent: stat ? '--' : b.icon }),
     b.showLabel !== false && b.label && el('span', { textContent: b.label })
   ].filter(Boolean)
 }
 
 function paintKey(node, page, id) {
   const b = page.buttons[id]
-  node.className = `key${b ? '' : ' empty'}${b?.picture ? ' pictured' : ''}${id === slot ? ' selected' : ''}`
-  node.style.backgroundColor = b ? tint(b.color, page.keyOpacity) : ''
+  node.className = `key${b ? '' : ' empty'}${b?.picture ? ' pictured' : ''}${b?.action.type === 'clock' ? ' clocked' : ''}${id === slot ? ' selected' : ''}`
+  if (b) paintTint(node, b.color, page.keyOpacity)
+  else Object.assign(node.style, { backgroundColor: '', color: '' })
   node.replaceChildren(...keyContent(b))
   if (b && id === slot) node.append(resizeHandle(node, page, id))
 }
@@ -590,7 +594,7 @@ function pageInspector(page, board) {
     board.querySelector('.backdrop i').style.opacity = page.dim / 100
   }
   const keys = () => board.querySelectorAll('.key:not(.empty)').forEach(node => {
-    node.style.backgroundColor = tint(page.buttons[node.dataset.slot].color, page.keyOpacity)
+    paintTint(node, page.buttons[node.dataset.slot].color, page.keyOpacity)
   })
   return el('aside', {},
     el('p', { className: 'muted', textContent: 'Select a key to edit it. Drag keys to move them, or onto a page tab to send them there. Drag tabs to reorder pages.' }),
@@ -632,14 +636,19 @@ function inspector(page, board) {
       'Ask before running'),
     el('div', { className: 'pair' }, span('Width in keys', 'w'), span('Height in keys', 'h')),
     picturePicker(current, 'picture', (current.w || 1) / (current.h || 1), repaint),
-    !current.picture && field('Icon (emoji, Win + . opens the picker)', input(current, 'icon', { after: repaint })),
+    !current.picture && current.action.type !== 'clock' && field('Icon (emoji, Win + . opens the picker)', input(current, 'icon', { after: repaint })),
     field('Color', input(current, 'color', { type: 'color', after: repaint })),
     state.pages.length > 1 && field('Move to page', select(
       state.pages.map(p => [p.id, p.name || 'Page']), page.id, v => sendToPage(page, slot, state.pages.find(p => p.id === v)))),
-    field('Action', select(types, current.action.type, v => { current.action = fresh(v); save(); render() })),
+    field('Action', select(types, current.action.type, v => {
+      current.action = fresh(v)
+      if (v === 'clock') current.showLabel = false
+      save()
+      render()
+    })),
     actionFields(current.action),
     el('div', { className: 'row' },
-      button('Test', async () => {
+      current.action.type !== 'clock' && button('Test', async () => {
         if (risky(current.action) && !confirm('Run this on your PC now?')) return
         const failure = await window.deck.run(current.action)
         if (failure) toast(failure)
@@ -763,12 +772,18 @@ async function render() {
 async function updateOnline() {
   const { devices } = await window.deck.status(address)
   const count = devices.filter(d => d.online).length
-  document.getElementById('online').textContent = count ? `${count} connected` : 'No device connected'
+  const online = document.getElementById('online')
+  online.textContent = count ? `${count} connected` : 'No device connected'
+  online.classList.toggle('on', count > 0)
 }
 
 document.querySelectorAll('nav button').forEach(tab => {
   tab.onclick = () => {
     view = tab.dataset.view
+    document.getElementById('title').textContent = tab.textContent.trim()
+    root.classList.add('entering')
+    clearTimeout(root.settle)
+    root.settle = setTimeout(() => root.classList.remove('entering'), 800)
     document.querySelectorAll('nav button').forEach(t => t.classList.toggle('active', t === tab))
     render()
   }
@@ -776,6 +791,15 @@ document.querySelectorAll('nav button').forEach(tab => {
 
 window.deck.onClipboard(() => view === 'clipboard' && render())
 window.deck.onClip(clipChanged)
+setTimeout(() => root.classList.remove('entering'), 1200)
+window.deck.onAwake?.(awake => document.body.classList.toggle('asleep', !awake))
+document.addEventListener('pointermove', e => {
+  const card = e.target.closest?.('.card')
+  if (!card) return
+  const box = card.getBoundingClientRect()
+  card.style.setProperty('--mx', `${e.clientX - box.left}px`)
+  card.style.setProperty('--my', `${e.clientY - box.top}px`)
+})
 window.deck.onPlay(sound => playSound(sound, state.settings, toast))
 window.deck.onStop(stopSounds)
 window.deck.onDiscord(() => {
