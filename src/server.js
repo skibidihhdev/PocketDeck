@@ -38,6 +38,7 @@ function createServer({ store, images, system, panels, readStats = async () => (
   let lockedUntil = 0
   let looping = []
   let notices = []
+  let microphone = {}
 
   const server = http.createServer((request, response) => {
     const url = request.url.split('?')[0]
@@ -72,6 +73,7 @@ function createServer({ store, images, system, panels, readStats = async () => (
   const offered = kind => buttons().some(b => b.action?.type === kind)
 
   const watched = action => {
+    if (action?.type === 'mic') return action.scope === 'voice' ? 'micvoice' : 'mic'
     if (action?.type !== 'discord') return null
     if (action.command.startsWith('screen')) return 'screenshare'
     return ['mute', 'deafen', 'video'].includes(action.command) ? action.command : null
@@ -115,6 +117,7 @@ function createServer({ store, images, system, panels, readStats = async () => (
     send(socket, layout())
     send(socket, { type: 'discord', state: discordState() })
     send(socket, { type: 'loops', ids: looping })
+    send(socket, { type: 'mic', state: microphone })
     notices = notices.filter(n => Date.now() - n.at < 3600000)
     send(socket, { type: 'notices', notices })
     onChange()
@@ -214,6 +217,17 @@ function createServer({ store, images, system, panels, readStats = async () => (
     }
   }
 
+  async function updateMicrophone() {
+    if (!authed().length || !offered('mic')) return
+    try {
+      const { all, voice } = await system.micState()
+      microphone = { mic: all, micvoice: voice }
+    } catch {
+      microphone = {}
+    }
+    authed().forEach(s => send(s, { type: 'mic', state: microphone }))
+  }
+
   async function sendMixer(socket) {
     try {
       send(socket, { type: 'mixer', apps: await system.audioList() })
@@ -239,7 +253,7 @@ function createServer({ store, images, system, panels, readStats = async () => (
     try {
       const keys = buttons().map(b => statKey(b.action)).filter(Boolean)
       const apps = [...new Set(buttons().map(b => watchedApp(b.action)).filter(Boolean))]
-      const [values, running] = await Promise.all([readStats(keys), apps.length ? system.running(apps).catch(() => []) : []])
+      const [values, running] = await Promise.all([readStats(keys), apps.length ? system.running(apps).catch(() => []) : [], updateMicrophone()])
       authed().forEach(s => {
         send(s, { type: 'stats', values })
         if (apps.length) send(s, { type: 'running', apps: running })
@@ -260,6 +274,7 @@ function createServer({ store, images, system, panels, readStats = async () => (
       server.close()
     },
     refresh: () => authed().forEach(s => send(s, layout())),
+    updateMicrophone,
     showPage: pageId => authed().forEach(s => send(s, { type: 'show', pageId })),
     loopsChanged(ids) {
       looping = ids

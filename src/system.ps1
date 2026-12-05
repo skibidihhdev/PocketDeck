@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
 class DeviceEnumeratorClass { }
@@ -26,6 +27,8 @@ interface IMMDeviceCollection {
 [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IMMDevice {
   void Activate(ref Guid iid, int context, IntPtr options, [MarshalAs(UnmanagedType.IUnknown)] out object result);
+  void OpenPropertyStore(int access, out IntPtr store);
+  void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
 }
 
 [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -133,6 +136,52 @@ public static class Mixer {
   }
 
   static float Clamp(float value) { return Math.Max(0f, Math.Min(1f, value)); }
+
+  static bool IsCable(IMMDevice device) {
+    string id;
+    device.GetId(out id);
+    string path = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Capture\\" + id.Substring(id.LastIndexOf('{')) + "\\Properties";
+    using (RegistryKey properties = Registry.LocalMachine.OpenSubKey(path)) {
+      if (properties == null) return false;
+      string name = properties.GetValue("{a45c254e-df1c-4efd-8020-67d146a850e0},2") as string;
+      return name != null && name.StartsWith("CABLE", StringComparison.OrdinalIgnoreCase);
+    }
+  }
+
+  static List<IAudioEndpointVolume> Microphones(bool voiceOnly) {
+    var found = new List<IAudioEndpointVolume>();
+    IMMDeviceCollection devices;
+    Devices().EnumAudioEndpoints(1, 1, out devices);
+    int total;
+    devices.GetCount(out total);
+    for (int d = 0; d < total; d++) {
+      IMMDevice device;
+      devices.Item(d, out device);
+      if (voiceOnly && IsCable(device)) continue;
+      found.Add((IAudioEndpointVolume)Activate(device, typeof(IAudioEndpointVolume)));
+    }
+    return found;
+  }
+
+  static bool AllMuted(List<IAudioEndpointVolume> microphones) {
+    foreach (var microphone in microphones) {
+      bool mute;
+      microphone.GetMute(out mute);
+      if (!mute) return false;
+    }
+    return microphones.Count > 0;
+  }
+
+  public static bool Muted(bool voiceOnly) { return AllMuted(Microphones(voiceOnly)); }
+
+  public static bool SetMicrophones(string mode, bool voiceOnly) {
+    var microphones = Microphones(voiceOnly);
+    if (microphones.Count == 0) throw new Exception("No microphone was found");
+    bool target = mode == "toggle" ? !AllMuted(microphones) : mode == "on";
+    Guid context = Guid.Empty;
+    foreach (var microphone in microphones) microphone.SetMute(target, ref context);
+    return target;
+  }
 
   public static AudioApp[] List() {
     var apps = new List<AudioApp>();
@@ -320,6 +369,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         Initialize-Mixer
         [Mixer]::Set([string]$request.args.name, [int]$request.args.volume, [int]$request.args.delta, [string]$request.args.mute)
       }
+      'micState' { Initialize-Mixer; $data = @{ all = [Mixer]::Muted($false); voice = [Mixer]::Muted($true) } }
+      'micSet' { Initialize-Mixer; $data = [Mixer]::SetMicrophones([string]$request.args.mode, [bool]$request.args.voice) }
       'processes' { $data = @(Get-OpenApps) }
       'running' { $data = @($request.args.names | Where-Object { (Get-App $_).Count -gt 0 }) }
       'close' {

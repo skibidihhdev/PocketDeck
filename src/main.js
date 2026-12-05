@@ -89,6 +89,7 @@ async function start() {
     },
     showPage: pageId => server.showPage(pageId),
     onLoops: ids => server?.loopsChanged(ids),
+    onMic: () => server?.updateMicrophone(),
     onError: report,
     system,
     takeScreenshot,
@@ -181,6 +182,7 @@ async function start() {
       check('Network speed', system.traffic().then(() => 'works')),
       check('Graphics card', queryNvidia().then(parseNvidia).then(card => `usage ${card.gpu ?? 'N/A'}%, temperature ${card.gputemp ?? 'N/A'}°C`)),
       check('Ping', stats(['ping']).then(v => v.ping)),
+      check('Microphone mute', system.micState().then(state => `works, currently ${state.all ? 'muted' : 'not muted'}`)),
       check('Process manager', system.processes().then(list => `works, ${list.length} open apps`)),
       check('Window manager', system.windowCheck().then(() => 'ready')),
       check('Keyboard and mouse', checkKeyboard())

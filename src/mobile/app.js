@@ -4,6 +4,7 @@ let socket
 let layout = []
 let stats = {}
 let discord = {}
+let microphone = {}
 let statusTimer
 let waiting = null
 let dragging = false
@@ -74,6 +75,9 @@ function handle(message) {
     if (panel === message.kind) send({ type: 'panel', kind: panel })
   } else if (message.type === 'done') {
     status(message.text, 1200)
+  } else if (message.type === 'mic') {
+    microphone = message.state
+    paintDiscord()
   } else if (message.type === 'show') {
     const index = layout.findIndex(p => p.id === message.pageId)
     if (index >= 0) pages.scrollTo({ left: index * pages.clientWidth })
@@ -107,7 +111,9 @@ function handle(message) {
 const currentPage = () => Math.round(pages.scrollLeft / (pages.clientWidth || 1))
 
 function draw() {
-  const index = currentPage()
+  let index = currentPage()
+  const kept = layout.findIndex(p => p.id === pages.children[index]?.dataset.id)
+  if (kept >= 0) index = kept
   pages.replaceChildren(...layout.map(drawPage))
   $('dots').replaceChildren(...(layout.length > 1 ? layout.map(() => document.createElement('i')) : []))
   pages.scrollLeft = Math.min(index, layout.length - 1) * pages.clientWidth
@@ -120,6 +126,7 @@ function draw() {
 function drawPage(page) {
   const node = document.createElement('div')
   node.className = 'page'
+  node.dataset.id = page.id
   const { tiles } = arrange(page)
   const spanned = tiles.some(t => t.w > 1 || t.h > 1)
   const turned = !spanned && (pages.clientHeight > pages.clientWidth) !== (page.rows > page.cols)
@@ -314,7 +321,7 @@ function paintStats() {
 }
 
 function paintDiscord() {
-  document.querySelectorAll('[data-watch]').forEach(key => key.classList.toggle('active', discord[key.dataset.watch] === true))
+  document.querySelectorAll('[data-watch]').forEach(key => key.classList.toggle('active', ({ ...discord, ...microphone })[key.dataset.watch] === true))
 }
 
 function paintDots() {

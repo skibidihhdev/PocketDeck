@@ -10,6 +10,8 @@ Turn your iPhone or iPad into a control deck for your Windows PC. PocketDeck run
 - Open apps, files and websites, hotkeys, text and media controls
 - Soundboard with a volume per sound, optional virtual microphone
 - Volume mixer for individual apps
+- System-wide microphone mute for all apps
+- Drag to reorder pages and move keys between them
 - Discord: mute, deafen, voice channels, camera and screen share (see limits below)
 - OBS: scenes, recording, streaming and sources
 - System monitor: CPU, RAM, NVIDIA GPU usage and temperature, network speed, ping, disk space
@@ -62,7 +64,7 @@ npm start
 npm run build
 ```
 
-Run `PocketDeck Setup 0.1.0.exe` from the `dist` folder. The installer is not code-signed, so Windows may show a warning. If you built it yourself, choose **More info > Run anyway**.
+Run `PocketDeck Setup 0.1.2.exe` from the `dist` folder. The installer is not code-signed, so Windows may show a warning. If you built it yourself, choose **More info > Run anyway**.
 
 ### 5. Allow it through the firewall
 
@@ -173,6 +175,10 @@ If the game runs as administrator, PocketDeck may need to as well. Some games bl
 - Turn off noise suppression there if sounds are cut off.
 - Turn off "Listen to this device" in Windows if your voice is doubled.
 
+### The microphone stays muted
+
+The mute is a Windows setting and stays after PocketDeck closes. Press the key again, or unmute in **Settings > System > Sound**.
+
 ### An app is missing from the volume mixer
 
 It appears after it has played sound.
@@ -208,5 +214,3 @@ Settings, sounds and pictures are stored in `%APPDATA%\PocketDeck`. Screenshots 
 - The Discord secret and OBS password are stored unencrypted in `%APPDATA%\PocketDeck\config.json`. Never share that file.
 - Clipboard history is off by default. When on, it can contain passwords.
 - Automations run without asking for confirmation.
-
-// This README was made by Claude AI, i did not write this Text. The app is made fully by hand by Me, skibidihh.

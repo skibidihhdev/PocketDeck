@@ -1,7 +1,7 @@
 const types = [
   ['none', 'Nothing (decoration)'], ['open', 'Open app, file or website'], ['hotkey', 'Hotkey'], ['text', 'Type text'],
   ['media', 'Media and volume'], ['sound', 'Play sound'], ['stopsounds', 'Stop all sounds'], ['obs', 'OBS'], ['discord', 'Discord'],
-  ['app', 'Process: start, show or close'], ['window', 'Window: move and resize'], ['processes', 'Open process manager'], ['clipboard', 'Open clipboard history'], ['search', 'Open quick search'], ['volume', 'App volume'], ['mixer', 'Open volume mixer'], ['screenshot', 'Screenshot'], ['power', 'Power'],
+  ['app', 'Process: start, show or close'], ['window', 'Window: move and resize'], ['processes', 'Open process manager'], ['clipboard', 'Open clipboard history'], ['search', 'Open quick search'], ['mic', 'Mute microphone (all apps)'], ['volume', 'App volume'], ['mixer', 'Open volume mixer'], ['screenshot', 'Screenshot'], ['power', 'Power'],
   ['multi', 'Macro / multi-action'], ['hold', 'Hold keys'], ['mouse', 'Mouse'], ['page', 'Switch page'], ['notify', 'Show a reminder'], ['stopmacros', 'Stop all macros'], ['stat', 'System monitor']
 ]
 const stepTypes = [...types.filter(([t]) => !['none', 'multi', 'stat', 'mixer', 'processes', 'clipboard', 'search'].includes(t)), ['delay', 'Wait'], ['onlyif', 'Only continue if…']]
@@ -29,7 +29,7 @@ function el(tag, props = {}, ...children) {
   const node = document.createElement(tag)
   const { value, ...rest } = props
   Object.assign(node, rest)
-  node.append(...children.flat().filter(c => c !== null && c !== false))
+  node.append(...children.flat().filter(c => c !== null && c !== undefined && c !== false))
   if (value !== undefined) node.value = value
   return node
 }
@@ -99,6 +99,7 @@ function fresh(type) {
   const base = {
     open: { target: '' }, hotkey: { keys: '' }, text: { text: '' }, media: { key: 'playpause' },
     sound: { soundId: state.sounds[0]?.id || '' }, obs: { command: 'scene', name: '' },
+    mic: { command: 'toggle', scope: 'all' },
     multi: { id: crypto.randomUUID(), steps: [], mode: 'times', repeat: 1, gap: 500 }, hold: { keys: '', ms: 500 }, mouse: { command: 'left', at: false, x: 0, y: 0, amount: 3 }, page: { pageId: state.pages[0].id }, notify: { message: '' }, onlyif: { check: 'running', app: '' }, discord: { command: 'mute' }, stat: { stat: 'cpu' }, volume: { app: 'master', command: 'up', step: 5, level: 50 }, screenshot: { target: 'primary', copy: true }, app: { command: 'show', name: '', path: '' }, window: { command: 'left', app: '', x: 0, y: 0, w: 50, h: 100 }, power: { command: 'lock' }, delay: { ms: 500 }
   }
   return { type, ...base[type] }
@@ -140,6 +141,13 @@ function actionFields(action) {
       action.command === 'join' && channelPicker(action),
       action.command.startsWith('screen') && action.command !== 'screenstop' &&
         el('p', { className: 'muted', textContent: 'Discord may ask you to choose what to share on your PC.' })
+    ]
+  }
+  if (action.type === 'mic') {
+    return [
+      field('Command', select([['toggle', 'Mute / unmute'], ['on', 'Mute'], ['off', 'Unmute']], action.command, v => { action.command = v; save() })),
+      field('What to mute', select([['all', 'Everything, including soundboard mic'], ['voice', 'My voice only, sounds still play']], action.scope, v => { action.scope = v; save() })),
+      el('p', { className: 'muted', textContent: 'Mutes in Windows, so no app can hear you. The key turns red while muted.' })
     ]
   }
   if (action.type === 'hold') return [field('Keys', recorder(action)), field('Milliseconds', input(action, 'ms', { type: 'number' }))]
@@ -437,6 +445,48 @@ function moveButton(page, from, to) {
   return true
 }
 
+function movePage(from, to) {
+  if (from === to || !state.pages[from] || !state.pages[to]) return
+  const shown = state.pages[pageIndex]
+  state.pages.splice(to, 0, ...state.pages.splice(from, 1))
+  pageIndex = state.pages.indexOf(shown)
+  save()
+  render()
+}
+
+function sendToPage(from, id, target) {
+  const moved = from.buttons[id]
+  if (!moved || from === target) return
+  const slots = Array.from({ length: target.rows * target.cols }, (_, i) => `${Math.floor(i / target.cols)}:${i % target.cols}`)
+  const free = slots.find(s => !target.buttons[s] && fits(target, s, moved.w || 1, moved.h || 1))
+  if (!free) {
+    toast(`Not enough free space on "${target.name || 'Page'}"`)
+    return render()
+  }
+  target.buttons[free] = moved
+  delete from.buttons[id]
+  slot = null
+  save()
+  render()
+}
+
+function pageTab(p, i) {
+  const tab = button(p.name || 'Page', () => { pageIndex = i; slot = null; render() }, i === pageIndex ? 'active' : '')
+  return Object.assign(tab, {
+    draggable: true,
+    ondragstart: e => e.dataTransfer.setData('application/x-page', String(i)),
+    ondragover: e => { e.preventDefault(); tab.classList.add('over') },
+    ondragleave: () => tab.classList.remove('over'),
+    ondrop: e => {
+      e.preventDefault()
+      tab.classList.remove('over')
+      const dragged = e.dataTransfer.getData('application/x-page')
+      if (dragged) return movePage(Number(dragged), i)
+      sendToPage(state.pages[pageIndex], e.dataTransfer.getData('text/plain'), p)
+    }
+  })
+}
+
 const newButton = () => ({ label: 'New', icon: '⭐', color: '#1c1c22', action: { type: 'none' } })
 
 async function dropOnKey(e, page, id) {
@@ -499,7 +549,7 @@ function buttonsView() {
 
   const stage = el('section', { className: 'stage' },
     el('div', { className: 'tabs' },
-      state.pages.map((p, i) => button(p.name || 'Page', () => { pageIndex = i; slot = null; render() }, i === pageIndex ? 'active' : '')),
+      state.pages.map(pageTab),
       button('+ Page', () => {
         state.pages.push({ id: crypto.randomUUID(), name: `Page ${state.pages.length + 1}`, rows: page.rows, cols: page.cols, buttons: {} })
         pageIndex = state.pages.length - 1
@@ -512,6 +562,10 @@ function buttonsView() {
       input(page, 'name', { after: () => { stage.querySelector('.tabs .active').textContent = page.name || 'Page' } }),
       size('Rows', 'rows', 6),
       size('Columns', 'cols', 8),
+      state.pages.length > 1 && [
+        Object.assign(button('◀ Move page', () => movePage(pageIndex, pageIndex - 1)), { disabled: pageIndex === 0 }),
+        Object.assign(button('Move page ▶', () => movePage(pageIndex, pageIndex + 1)), { disabled: pageIndex === state.pages.length - 1 })
+      ],
       state.pages.length > 1 && button('Delete page', () => {
         if (!confirm(`Delete "${page.name}"?`)) return
         state.pages.splice(pageIndex, 1)
@@ -538,7 +592,7 @@ function pageInspector(page, board) {
     node.style.backgroundColor = tint(page.buttons[node.dataset.slot].color, page.keyOpacity)
   })
   return el('aside', {},
-    el('p', { className: 'muted', textContent: 'Select a key to edit it. Drag keys to move them.' }),
+    el('p', { className: 'muted', textContent: 'Select a key to edit it. Drag keys to move them, or onto a page tab to send them there. Drag tabs to reorder pages.' }),
     picturePicker(page, 'background', 16 / 10, backdrop),
     page.background && slider('Darken background', page, 'dim', 0, 90, 1, backdrop),
     slider('Key color opacity', page, 'keyOpacity', 0, 100, 1, keys))
@@ -579,6 +633,8 @@ function inspector(page, board) {
     picturePicker(current, 'picture', (current.w || 1) / (current.h || 1), repaint),
     !current.picture && field('Icon (emoji, Win + . opens the picker)', input(current, 'icon', { after: repaint })),
     field('Color', input(current, 'color', { type: 'color', after: repaint })),
+    state.pages.length > 1 && field('Move to page', select(
+      state.pages.map(p => [p.id, p.name || 'Page']), page.id, v => sendToPage(page, slot, state.pages.find(p => p.id === v)))),
     field('Action', select(types, current.action.type, v => { current.action = fresh(v); save(); render() })),
     actionFields(current.action),
     el('div', { className: 'row' },

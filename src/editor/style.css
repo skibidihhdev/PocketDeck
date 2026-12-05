@@ -14,6 +14,8 @@ nav button.active, .tabs button.active { color: var(--text); background: var(--p
 .danger { color: #ff7b7b; }
 main { flex: 1; overflow: hidden; display: flex; }
 .stage { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 20px; min-width: 0; }
+.tabs button.active, .tabs button.over { border-color: var(--accent); }
+button:disabled { opacity: 0.4; cursor: default; }
 .tabs, .bar, .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .bar label { color: var(--muted); }
 .bar input[type=number] { width: 68px; }

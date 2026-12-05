@@ -1,7 +1,7 @@
 {
   "name": "pocketdeck",
   "productName": "PocketDeck",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Turn your phone or tablet into a deck for your PC",
   "author": "PocketDeck",
   "private": true,

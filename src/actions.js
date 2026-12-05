@@ -26,7 +26,7 @@ const wait = (ms, signal) => new Promise(resolve => {
 
 const within = (value, min, max) => Math.min(Math.max(Number(value) || 0, min), max)
 
-function createActions({ store, notify, showPage, onLoops = () => {}, onError = () => {}, system, takeScreenshot, discord, keyboard, openTarget, playSound, stopSounds }) {
+function createActions({ store, notify, showPage, onLoops = () => {}, onMic = () => {}, onError = () => {}, system, takeScreenshot, discord, keyboard, openTarget, playSound, stopSounds }) {
   const loops = new Map()
   const changed = () => onLoops([...loops.keys()])
 
@@ -96,6 +96,11 @@ function createActions({ store, notify, showPage, onLoops = () => {}, onError = 
     stopsounds: () => stopSounds(),
     discord: a => discord.run(a),
     mixer: () => {},
+    mic: async a => {
+      const mode = ['on', 'off'].includes(a.command) ? a.command : 'toggle'
+      await system.micSet(mode, a.scope === 'voice')
+      onMic()
+    },
     processes: () => {},
     clipboard: () => {},
     search: () => {},
