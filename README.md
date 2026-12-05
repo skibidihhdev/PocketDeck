@@ -64,7 +64,7 @@ npm start
 npm run build
 ```
 
-Run `PocketDeck Setup 0.1.2.exe` from the `dist` folder. The installer is not code-signed, so Windows may show a warning. If you built it yourself, choose **More info > Run anyway**.
+Run `PocketDeck Setup 0.1.3.exe` from the `dist` folder. The installer is not code-signed, so Windows may show a warning. If you built it yourself, choose **More info > Run anyway**.
 
 ### 5. Allow it through the firewall
 

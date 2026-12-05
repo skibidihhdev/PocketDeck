@@ -1,7 +1,7 @@
 {
   "name": "pocketdeck",
   "productName": "PocketDeck",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Turn your phone or tablet into a deck for your PC",
   "author": "PocketDeck",
   "private": true,
@@ -30,7 +30,8 @@
       "src/system.ps1"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build/icon.ico"
     },
     "extraResources": [
       {
