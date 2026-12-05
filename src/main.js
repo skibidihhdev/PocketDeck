@@ -17,6 +17,8 @@ const { takeScreenshot } = require('./screenshot')
 const { createClipboardHistory } = require('./clipboard')
 const { createSearch } = require('./search')
 const { createPanels } = require('./panels')
+const { createClips } = require('./clips')
+const { createClipHost } = require('./clips/host')
 
 let window = null
 let tray = null
@@ -81,6 +83,34 @@ async function start() {
 
   const report = text => new Notification({ title: 'PocketDeck', body: text }).show()
 
+  let clips = null
+  const clipHost = createClipHost({ onFailed: message => clips.broken(message), onChunk: data => clips.chunk(data) })
+  clips = createClips({
+    store,
+    host: clipHost,
+    defaultFolder: path.join(app.getPath('videos'), 'PocketDeck'),
+    onStatus: () => {
+      server?.setRecording(clips.status().state === 'recording')
+      toWindow('clip', clips.status())
+    },
+    onSaved: ({ seconds }) => {
+      const text = `Clip saved (${seconds} seconds)`
+      server?.announce(text)
+      if (store.data.settings.clip.notify) report(text)
+    }
+  })
+
+  let hotkey = ''
+  let hotkeyFailed = false
+  const applyHotkey = () => {
+    const next = store.data.settings.clip.hotkey || ''
+    if (next === hotkey) return
+    if (hotkey && !hotkeyFailed) globalShortcut.unregister(hotkey)
+    hotkey = next
+    hotkeyFailed = Boolean(next) && !globalShortcut.register(next, () => clips.save().catch(error => report(error.message)))
+    if (hotkeyFailed) report(`The clip shortcut ${next} is already used by another program`)
+  }
+
   const actions = createActions({
     store,
     notify: text => {
@@ -90,6 +120,7 @@ async function start() {
     showPage: pageId => server.showPage(pageId),
     onLoops: ids => server?.loopsChanged(ids),
     onMic: () => server?.updateMicrophone(),
+    clips,
     onError: report,
     system,
     takeScreenshot,
@@ -141,7 +172,20 @@ async function start() {
     store.save()
     applyLoginItem(next.settings.startWithWindows)
     server.refresh()
+    applyHotkey()
+    clips.sync()
   })
+  ipcMain.handle('clipInfo', () => ({ ...clips.status(), monitors: clipHost.monitors() }))
+  ipcMain.handle('clipSave', () => clips.save().then(() => '', error => error.message))
+  ipcMain.handle('clipFolder', async () => {
+    await fs.promises.mkdir(clips.folder(), { recursive: true })
+    return openTarget(clips.folder())
+  })
+  ipcMain.handle('clipPickFolder', async () => {
+    const result = await dialog.showOpenDialog(window, { properties: ['openDirectory', 'createDirectory'] })
+    return result.filePaths[0] || ''
+  })
+  ipcMain.handle('clipShow', () => clips.status().last && shell.showItemInFolder(clips.status().last))
   ipcMain.handle('forget', (_, deviceId) => server.forget(deviceId))
   ipcMain.handle('run', async (_, action) => {
     try {
@@ -247,6 +291,7 @@ async function start() {
     event.preventDefault()
     window.hide()
   })
+  window.on('closed', () => app.quit())
   window.on('minimize', () => store.data.settings.minimizeToTray && window.hide())
 
   tray = new Tray(icon().resize({ width: 16, height: 16 }))
@@ -258,6 +303,8 @@ async function start() {
   ]))
   tray.on('click', show)
   rules.start()
+  applyHotkey()
+  clips.sync()
 
   app.on('before-quit', () => {
     quitting = true
@@ -269,6 +316,8 @@ async function start() {
     globalShortcut.unregisterAll()
     discord.close()
     server.close()
+    clips.close()
+    clipHost.close()
   })
 }
 

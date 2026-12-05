@@ -39,6 +39,7 @@ function createServer({ store, images, system, panels, readStats = async () => (
   let looping = []
   let notices = []
   let microphone = {}
+  let recording = false
 
   const server = http.createServer((request, response) => {
     const url = request.url.split('?')[0]
@@ -73,6 +74,7 @@ function createServer({ store, images, system, panels, readStats = async () => (
   const offered = kind => buttons().some(b => b.action?.type === kind)
 
   const watched = action => {
+    if (action?.type === 'clip') return action.command === 'save' ? null : 'recording'
     if (action?.type === 'mic') return action.scope === 'voice' ? 'micvoice' : 'mic'
     if (action?.type !== 'discord') return null
     if (action.command.startsWith('screen')) return 'screenshare'
@@ -118,6 +120,7 @@ function createServer({ store, images, system, panels, readStats = async () => (
     send(socket, { type: 'discord', state: discordState() })
     send(socket, { type: 'loops', ids: looping })
     send(socket, { type: 'mic', state: microphone })
+    send(socket, { type: 'recording', on: recording })
     notices = notices.filter(n => Date.now() - n.at < 3600000)
     send(socket, { type: 'notices', notices })
     onChange()
@@ -275,6 +278,12 @@ function createServer({ store, images, system, panels, readStats = async () => (
     },
     refresh: () => authed().forEach(s => send(s, layout())),
     updateMicrophone,
+    setRecording(on) {
+      if (on === recording) return
+      recording = on
+      authed().forEach(s => send(s, { type: 'recording', on }))
+    },
+    announce: text => authed().forEach(s => send(s, { type: 'done', text })),
     showPage: pageId => authed().forEach(s => send(s, { type: 'show', pageId })),
     loopsChanged(ids) {
       looping = ids

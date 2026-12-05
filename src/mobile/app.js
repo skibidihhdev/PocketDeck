@@ -5,6 +5,7 @@ let layout = []
 let stats = {}
 let discord = {}
 let microphone = {}
+let recording = false
 let statusTimer
 let waiting = null
 let dragging = false
@@ -77,6 +78,9 @@ function handle(message) {
     status(message.text, 1200)
   } else if (message.type === 'mic') {
     microphone = message.state
+    paintDiscord()
+  } else if (message.type === 'recording') {
+    recording = message.on
     paintDiscord()
   } else if (message.type === 'show') {
     const index = layout.findIndex(p => p.id === message.pageId)
@@ -321,7 +325,7 @@ function paintStats() {
 }
 
 function paintDiscord() {
-  document.querySelectorAll('[data-watch]').forEach(key => key.classList.toggle('active', ({ ...discord, ...microphone })[key.dataset.watch] === true))
+  document.querySelectorAll('[data-watch]').forEach(key => key.classList.toggle('active', ({ ...discord, ...microphone, recording })[key.dataset.watch] === true))
 }
 
 function paintDots() {

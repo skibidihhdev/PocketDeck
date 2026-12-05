@@ -13,6 +13,7 @@ const defaults = () => ({
     micDevice: '',
     volume: 80,
     clipboard: { enabled: false },
+    clip: { enabled: true, length: 60, monitor: '', height: 1080, fps: 60, bitrate: 20, hardware: true, pcSound: true, pcVolume: 100, mic: true, micVolume: 100, micDevice: '', folder: '', hotkey: '', notify: true },
     search: { engine: 'https://www.google.com/search?q=' },
     monitor: { pingHost: '8.8.8.8' },
     discord: { clientId: '', clientSecret: '' },

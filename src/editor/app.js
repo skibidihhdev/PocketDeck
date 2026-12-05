@@ -1,7 +1,7 @@
 const types = [
   ['none', 'Nothing (decoration)'], ['open', 'Open app, file or website'], ['hotkey', 'Hotkey'], ['text', 'Type text'],
   ['media', 'Media and volume'], ['sound', 'Play sound'], ['stopsounds', 'Stop all sounds'], ['obs', 'OBS'], ['discord', 'Discord'],
-  ['app', 'Process: start, show or close'], ['window', 'Window: move and resize'], ['processes', 'Open process manager'], ['clipboard', 'Open clipboard history'], ['search', 'Open quick search'], ['mic', 'Mute microphone (all apps)'], ['volume', 'App volume'], ['mixer', 'Open volume mixer'], ['screenshot', 'Screenshot'], ['power', 'Power'],
+  ['app', 'Process: start, show or close'], ['window', 'Window: move and resize'], ['processes', 'Open process manager'], ['clipboard', 'Open clipboard history'], ['search', 'Open quick search'], ['clip', 'Clip the last moments'], ['mic', 'Mute microphone (all apps)'], ['volume', 'App volume'], ['mixer', 'Open volume mixer'], ['screenshot', 'Screenshot'], ['power', 'Power'],
   ['multi', 'Macro / multi-action'], ['hold', 'Hold keys'], ['mouse', 'Mouse'], ['page', 'Switch page'], ['notify', 'Show a reminder'], ['stopmacros', 'Stop all macros'], ['stat', 'System monitor']
 ]
 const stepTypes = [...types.filter(([t]) => !['none', 'multi', 'stat', 'mixer', 'processes', 'clipboard', 'search'].includes(t)), ['delay', 'Wait'], ['onlyif', 'Only continue if…']]
@@ -99,7 +99,7 @@ function fresh(type) {
   const base = {
     open: { target: '' }, hotkey: { keys: '' }, text: { text: '' }, media: { key: 'playpause' },
     sound: { soundId: state.sounds[0]?.id || '' }, obs: { command: 'scene', name: '' },
-    mic: { command: 'toggle', scope: 'all' },
+    mic: { command: 'toggle', scope: 'all' }, clip: { command: 'save', seconds: 0 },
     multi: { id: crypto.randomUUID(), steps: [], mode: 'times', repeat: 1, gap: 500 }, hold: { keys: '', ms: 500 }, mouse: { command: 'left', at: false, x: 0, y: 0, amount: 3 }, page: { pageId: state.pages[0].id }, notify: { message: '' }, onlyif: { check: 'running', app: '' }, discord: { command: 'mute' }, stat: { stat: 'cpu' }, volume: { app: 'master', command: 'up', step: 5, level: 50 }, screenshot: { target: 'primary', copy: true }, app: { command: 'show', name: '', path: '' }, window: { command: 'left', app: '', x: 0, y: 0, w: 50, h: 100 }, power: { command: 'lock' }, delay: { ms: 500 }
   }
   return { type, ...base[type] }
@@ -143,6 +143,7 @@ function actionFields(action) {
         el('p', { className: 'muted', textContent: 'Discord may ask you to choose what to share on your PC.' })
     ]
   }
+  if (action.type === 'clip') return clipActionFields(action)
   if (action.type === 'mic') {
     return [
       field('Command', select([['toggle', 'Mute / unmute'], ['on', 'Mute'], ['off', 'Unmute']], action.command, v => { action.command = v; save() })),
@@ -754,7 +755,7 @@ let renderId = 0
 
 async function render() {
   const current = ++renderId
-  const views = { buttons: buttonsView, automations: automationsView, clipboard: clipboardView, pictures: libraryView, sounds: soundsView, connect: connectView, settings: settingsView }
+  const views = { buttons: buttonsView, automations: automationsView, clipboard: clipboardView, pictures: libraryView, sounds: soundsView, clips: clipsView, connect: connectView, settings: settingsView }
   const content = await views[view]()
   if (current === renderId) root.replaceChildren(...[content].flat())
 }
@@ -774,6 +775,7 @@ document.querySelectorAll('nav button').forEach(tab => {
 })
 
 window.deck.onClipboard(() => view === 'clipboard' && render())
+window.deck.onClip(clipChanged)
 window.deck.onPlay(sound => playSound(sound, state.settings, toast))
 window.deck.onStop(stopSounds)
 window.deck.onDiscord(() => {

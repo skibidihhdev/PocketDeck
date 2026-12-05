@@ -11,6 +11,7 @@ Turn your iPhone or iPad into a control deck for your Windows PC. PocketDeck run
 - Soundboard with a volume per sound, optional virtual microphone
 - Volume mixer for individual apps
 - System-wide microphone mute for all apps
+- Clips: save the last 15 seconds to 5 minutes of your screen and sound with one button
 - Drag to reorder pages and move keys between them
 - Discord: mute, deafen, voice channels, camera and screen share (see limits below)
 - OBS: scenes, recording, streaming and sources
@@ -64,7 +65,7 @@ npm start
 npm run build
 ```
 
-Run `PocketDeck Setup 0.1.3.exe` from the `dist` folder. The installer is not code-signed, so Windows may show a warning. If you built it yourself, choose **More info > Run anyway**.
+Run `PocketDeck Setup 0.2.0.exe` from the `dist` folder. The installer is not code-signed, so Windows may show a warning. If you built it yourself, choose **More info > Run anyway**.
 
 ### 5. Allow it through the firewall
 
@@ -178,6 +179,14 @@ If the game runs as administrator, PocketDeck may need to as well. Some games bl
 ### The microphone stays muted
 
 The mute is a Windows setting and stays after PocketDeck closes. Press the key again, or unmute in **Settings > System > Sound**.
+
+### Clips are not saved
+
+Open the **Clips** tab to see whether PocketDeck is recording and why not. Clips go to `Videos\PocketDeck` unless you pick another folder. If a game shows up black, run it in borderless fullscreen.
+
+### Games run slower while PocketDeck is open
+
+Recording runs all the time while clipping is on. Lower the resolution, frame rate or quality in the **Clips** tab, or turn clipping off.
 
 ### An app is missing from the volume mixer
 
