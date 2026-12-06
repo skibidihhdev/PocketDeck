@@ -31,11 +31,8 @@ body { height: 100vh; display: grid; grid-template-columns: 224px minmax(0, 1fr)
 body::before, body::after { content: ""; position: fixed; z-index: 0; pointer-events: none; border-radius: 50%; }
 body::before { width: 62vmax; height: 62vmax; left: -18vmax; top: -22vmax; background: radial-gradient(closest-side, var(--orb), transparent); }
 body::after { width: 52vmax; height: 52vmax; right: -16vmax; bottom: -24vmax; background: radial-gradient(closest-side, var(--orb), transparent); }
-body::before { animation: drift-a 38s ease-in-out infinite alternate; }
-body::after { animation: drift-b 46s ease-in-out infinite alternate; }
+body::before, body::after { transform: translateZ(0); }
 body.asleep *, body.asleep::before, body.asleep::after { animation-play-state: paused !important; }
-@keyframes drift-a { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(16vmax, 10vmax, 0) scale(1.15); } }
-@keyframes drift-b { from { transform: translate3d(0, 0, 0) scale(1.05); } to { transform: translate3d(-14vmax, -12vmax, 0) scale(.9); } }
 
 header { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 14px; margin: 12px 0 12px 12px; padding: 18px 12px 12px; min-height: 0;
   background: var(--glass); backdrop-filter: blur(26px) saturate(170%); border: 1px solid var(--glass-edge-low); border-radius: 24px; box-shadow: var(--glass-shade); }

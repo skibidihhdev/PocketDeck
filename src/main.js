@@ -324,6 +324,8 @@ async function start() {
   })
 }
 
+for (const flag of ['ignore-gpu-blocklist', 'enable-gpu-rasterization', 'enable-zero-copy']) app.commandLine.appendSwitch(flag)
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
