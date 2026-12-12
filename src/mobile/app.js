@@ -6,6 +6,9 @@ let stats = {}
 let discord = {}
 let microphone = {}
 let recording = false
+let voice = ''
+let live = {}
+let chat = []
 let statusTimer
 let waiting = null
 let dragging = false
@@ -15,6 +18,10 @@ let running = []
 let typing
 let loops = []
 let notices = []
+let toggles = []
+let timerValues = {}
+let levels = {}
+let trail = []
 
 const storage = {
   get: () => { try { return localStorage.getItem('token') } catch { return null } },
@@ -31,6 +38,58 @@ function status(text, duration) {
 function screen(name) {
   $('pair').hidden = name !== 'pair'
   $('deck').hidden = name !== 'deck'
+  $('locked').hidden = name !== 'locked'
+}
+
+const lockText = {
+  approve: 'Allow this device on your PC to continue',
+  pc: 'The deck was locked from your PC',
+  pin: 'Enter your unlock PIN'
+}
+
+function showLocked(reason) {
+  closeOverlays()
+  $('notice').hidden = true
+  $('why').textContent = lockText[reason] || ''
+  $('code').value = ''
+  $('code').hidden = $('unlock').hidden = reason !== 'pin'
+  screen('locked')
+}
+
+let gamePage = null
+let home = null
+
+function goTo(pageId) {
+  const target = layout.find(p => p.id === pageId)
+  if (!target) return
+  if (target.hidden) {
+    trail = [target.id]
+    drawFolder()
+  } else {
+    trail = []
+    drawFolder()
+    const index = visible().findIndex(p => p.id === pageId)
+    if (index >= 0) pages.scrollTo({ left: index * pages.clientWidth })
+  }
+}
+
+const shownPage = () => trail.at(-1) || visible()[currentPage()]?.id
+
+function followGame(pageId) {
+  if (pageId === gamePage) return
+  if (pageId) {
+    home ||= { page: visible()[currentPage()]?.id, trail: [...trail] }
+    gamePage = pageId
+    goTo(pageId)
+    return
+  }
+  if (home && shownPage() === gamePage) {
+    goTo(home.page)
+    trail = [...home.trail]
+    drawFolder()
+  }
+  gamePage = null
+  home = null
 }
 
 const send = message => socket?.readyState === 1 && socket.send(JSON.stringify(message))
@@ -52,6 +111,7 @@ function connect() {
 function handle(message) {
   if (message.type === 'layout') {
     layout = message.pages
+    levels = {}
     screen('deck')
     draw()
   } else if (message.type === 'paired') {
@@ -82,9 +142,32 @@ function handle(message) {
   } else if (message.type === 'recording') {
     recording = message.on
     paintDiscord()
+  } else if (message.type === 'voice') {
+    voice = message.id
+    paintDiscord()
+  } else if (message.type === 'live') {
+    Object.assign(live, message.values)
+    paintLive()
+  } else if (message.type === 'chat') {
+    chat = message.messages
+    paintChat()
+  } else if (message.type === 'timers') {
+    timerValues = message.values
+    paintTimers()
+  } else if (message.type === 'toggles') {
+    toggles = message.keys
+    paintToggles()
+  } else if (message.type === 'levels') {
+    const next = { ...message.values }
+    document.querySelectorAll('.fader[data-drag]').forEach(key => delete next[key.dataset.level])
+    levels = { ...levels, ...next }
+    paintLevels()
   } else if (message.type === 'show') {
-    const index = layout.findIndex(p => p.id === message.pageId)
-    if (index >= 0) pages.scrollTo({ left: index * pages.clientWidth })
+    goTo(message.pageId)
+  } else if (message.type === 'locked') {
+    showLocked(message.reason)
+  } else if (message.type === 'game') {
+    followGame(message.pageId)
   } else if (message.type === 'loops') {
     loops = message.ids
     paintRunning()
@@ -103,7 +186,7 @@ function handle(message) {
     discord = message.state
     paintDiscord()
   } else if (message.type === 'result') {
-    const key = pages.children[currentPage()]?.querySelector(`[data-slot="${message.slot}"]`)
+    const key = document.querySelector(`.key[data-page="${message.page}"][data-slot="${message.slot}"]`)
     if (!key) return
     const name = message.ok ? 'ok' : 'fail'
     key.classList.add(name)
@@ -112,31 +195,64 @@ function handle(message) {
   }
 }
 
+const visible = () => layout.filter(p => !p.hidden)
 const currentPage = () => Math.round(pages.scrollLeft / (pages.clientWidth || 1))
 
 function draw() {
   let index = currentPage()
-  const kept = layout.findIndex(p => p.id === pages.children[index]?.dataset.id)
+  const shown = visible()
+  const kept = shown.findIndex(p => p.id === pages.children[index]?.dataset.id)
   if (kept >= 0) index = kept
-  pages.replaceChildren(...layout.map(drawPage))
-  $('dots').replaceChildren(...(layout.length > 1 ? layout.map(() => document.createElement('i')) : []))
-  pages.scrollLeft = Math.min(index, layout.length - 1) * pages.clientWidth
+  pages.replaceChildren(...shown.map(p => drawPage(p, pages)))
+  $('dots').replaceChildren(...(shown.length > 1 ? shown.map(() => document.createElement('i')) : []))
+  pages.scrollLeft = Math.min(index, shown.length - 1) * pages.clientWidth
   paintDots()
+  drawFolder()
+  paintAll()
+}
+
+function paintAll() {
   paintStats()
   paintDiscord()
   paintRunning()
+  paintToggles()
+  paintLevels()
+  paintTimers()
+  paintLive()
+  paintChat()
 }
 
-function drawPage(page) {
+function drawFolder() {
+  trail = trail.filter(id => layout.some(p => p.id === id))
+  $('folder').hidden = !trail.length
+  if (!trail.length) return
+  const page = layout.find(p => p.id === trail.at(-1))
+  $('foldername').textContent = page.name || 'Folder'
+  $('folderpage').replaceChildren(drawPage(page, $('folderpage')))
+  paintAll()
+}
+
+function openFolder(id) {
+  if (!layout.some(p => p.id === id)) return
+  trail.push(id)
+  drawFolder()
+}
+
+$('back').onclick = () => {
+  trail.pop()
+  drawFolder()
+}
+
+function drawPage(page, area) {
   const node = document.createElement('div')
   node.className = 'page'
   node.dataset.id = page.id
   const { tiles } = arrange(page)
   const spanned = tiles.some(t => t.w > 1 || t.h > 1)
-  const turned = !spanned && (pages.clientHeight > pages.clientWidth) !== (page.rows > page.cols)
+  const turned = !spanned && (area.clientHeight > area.clientWidth) !== (page.rows > page.cols)
   const rows = turned ? page.cols : page.rows
   const cols = turned ? page.rows : page.cols
-  const size = Math.floor(Math.min((pages.clientWidth - 28 - 12 * (cols - 1)) / cols, (pages.clientHeight - 28 - 12 * (rows - 1)) / rows, 180))
+  const size = Math.floor(Math.min((area.clientWidth - 28 - 12 * (cols - 1)) / cols, (area.clientHeight - 28 - 12 * (rows - 1)) / rows, 180))
   node.style.setProperty('--size', `${size}px`)
   node.style.gridTemplate = `repeat(${rows}, ${size}px) / repeat(${cols}, ${size}px)`
   if (page.background) {
@@ -158,11 +274,100 @@ function drawPage(page) {
   return node
 }
 
+function drawFader(page, slot, data) {
+  const key = document.createElement('div')
+  key.className = `key fader ${data.slider.vertical ? 'vertical' : 'horizontal'}`
+  key.dataset.page = page.id
+  key.dataset.slot = slot
+  key.dataset.level = data.slider.key
+  paintTint(key, data.color, page.keyOpacity)
+  const fill = document.createElement('i')
+  const icon = document.createElement('b')
+  icon.textContent = data.icon
+  const percent = document.createElement('em')
+  key.append(fill, icon, percent)
+  if (data.showLabel && data.label) {
+    const label = document.createElement('span')
+    label.textContent = data.label
+    key.append(label)
+  }
+  let sent = 0
+  const move = (event, final) => {
+    const box = key.getBoundingClientRect()
+    const share = data.slider.vertical ? 1 - (event.clientY - box.top) / box.height : (event.clientX - box.left) / box.width
+    const value = Math.round(Math.min(Math.max(share, 0), 1) * 100)
+    levels[data.slider.key] = value
+    paintLevels()
+    if (final || Date.now() - sent > 80) {
+      sent = Date.now()
+      send({ type: 'level', key: data.slider.key, volume: value })
+    }
+  }
+  key.onpointerdown = event => {
+    key.setPointerCapture(event.pointerId)
+    key.dataset.drag = '1'
+    move(event)
+  }
+  key.onpointermove = event => key.dataset.drag && move(event)
+  const finish = event => {
+    if (!key.dataset.drag) return
+    delete key.dataset.drag
+    move(event, true)
+  }
+  key.onpointerup = finish
+  key.onpointercancel = () => delete key.dataset.drag
+  return key
+}
+
+function gestures(key, data, fire) {
+  let timer
+  let held = false
+  let waitingTap = null
+  if (data.hold) {
+    key.onpointerdown = () => {
+      held = false
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        held = true
+        navigator.vibrate?.(20)
+        fire('hold')
+      }, 500)
+    }
+    const cancel = () => clearTimeout(timer)
+    key.onpointerup = cancel
+    key.onpointerleave = cancel
+    key.onpointercancel = cancel
+    key.oncontextmenu = event => event.preventDefault()
+  }
+  key.onclick = () => {
+    if (held) {
+      held = false
+      return
+    }
+    if (!data.double) return fire('tap')
+    if (waitingTap) {
+      clearTimeout(waitingTap)
+      waitingTap = null
+      return fire('double')
+    }
+    waitingTap = setTimeout(() => {
+      waitingTap = null
+      fire('tap')
+    }, 260)
+  }
+}
+
 function drawKey(page, { slot, button: data }) {
+  if (data.slider) return drawFader(page, slot, data)
   const key = document.createElement('button')
   key.className = 'key'
+  key.dataset.page = page.id
   key.dataset.slot = slot
   paintTint(key, data.color, page.keyOpacity)
+  if (data.toggle) {
+    key.dataset.toggle = '1'
+    key.look = { icon: data.icon, color: data.color, onIcon: data.onIcon, onColor: data.onColor, opacity: page.keyOpacity }
+  }
   if (data.picture) {
     key.classList.add('pictured')
     key.append(pictureNode(data.picture.url, data.picture))
@@ -170,13 +375,12 @@ function drawKey(page, { slot, button: data }) {
   if (data.clock) {
     key.classList.add('clocked')
     key.append(clockNode(data.clock))
-  } else if (data.stat || !data.picture) {
+  } else if (data.stat || data.timer || !data.picture) {
     const icon = document.createElement('b')
-    icon.textContent = data.stat ? '--' : data.icon
-    if (data.stat) {
-      icon.className = 'stat'
-      icon.dataset.stat = data.stat
-    }
+    icon.textContent = data.stat || data.timer ? '--' : data.icon
+    if (data.stat || data.timer) icon.className = 'stat'
+    if (data.stat) icon.dataset.stat = data.stat
+    if (data.timer) icon.dataset.timer = data.timer
     key.append(icon)
   }
   if (data.showLabel && data.label) {
@@ -187,10 +391,19 @@ function drawKey(page, { slot, button: data }) {
   if (data.watch) key.dataset.watch = data.watch
   if (data.app) key.dataset.app = data.app
   if (data.loop) key.dataset.loop = data.loop
+  if (data.live) key.dataset.live = data.live
+  if (data.opens === 'chat' && data.w * data.h > 1) {
+    const list = document.createElement('div')
+    list.className = 'chatlist mini'
+    key.append(list)
+  }
   if (data.decoration || data.clock) key.classList.add('static')
+  else if (data.folder) key.onclick = () => openFolder(data.folder)
   else if (data.opens === 'mixer') key.onclick = openMixer
+  else if (data.opens === 'tts') key.onclick = openSpeak
+  else if (data.opens === 'chat') key.onclick = openChat
   else if (data.opens) key.onclick = () => openPanel(data.opens)
-  else if (!data.stat) key.onclick = () => send({ type: 'press', page: page.id, slot })
+  else if (!data.stat) gestures(key, data, gesture => send({ type: 'press', page: page.id, slot, gesture }))
   return key
 }
 
@@ -200,6 +413,69 @@ function openMixer() {
   send({ type: 'mixer' })
   clearInterval(mixerTimer)
   mixerTimer = setInterval(() => !dragging && send({ type: 'mixer' }), 4000)
+}
+
+function chatRow(message) {
+  const row = document.createElement('p')
+  row.className = message.kind === 'event' ? 'event' : ''
+  const name = document.createElement('b')
+  name.textContent = message.kind === 'event' ? '★ ' : `${message.name}: `
+  if (message.color) name.style.color = message.color
+  const tag = document.createElement('i')
+  tag.className = message.platform
+  row.append(tag, name, document.createTextNode(message.text))
+  return row
+}
+
+function paintChat() {
+  const list = $('messages')
+  if (!$('chat').hidden) {
+    const bottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60
+    list.replaceChildren(...chat.map(chatRow))
+    if (bottom) list.scrollTop = list.scrollHeight
+  }
+  document.querySelectorAll('.chatlist.mini').forEach(node => {
+    node.replaceChildren(...chat.slice(-25).map(chatRow))
+    node.scrollTop = node.scrollHeight
+    node.closest('.key').classList.toggle('chatting', chat.length > 0)
+  })
+}
+
+function openChat() {
+  $('chat').hidden = false
+  paintChat()
+  $('messages').scrollTop = $('messages').scrollHeight
+}
+
+function paintLive() {
+  document.querySelectorAll('[data-live]').forEach(key => {
+    const value = live[key.dataset.live]
+    if (!value) return
+    if (value.icon) {
+      const face = key.querySelector('b')
+      if (face) face.textContent = value.icon
+      return
+    }
+    let face = key.querySelector('.live')
+    if (!face) {
+      face = document.createElement('div')
+      face.className = 'live'
+      face.append(document.createElement('img'), document.createElement('strong'), document.createElement('small'))
+      key.append(face)
+      key.classList.add('showing')
+    }
+    const [image, text, sub] = face.children
+    image.hidden = !value.image
+    if (value.image && image.getAttribute('src') !== value.image) image.src = value.image
+    text.textContent = value.text || ''
+    sub.textContent = value.sub || ''
+    key.classList.toggle('active', value.on === true)
+  })
+}
+
+function openSpeak() {
+  $('speak').hidden = false
+  $('words').focus()
 }
 
 function openPanel(kind) {
@@ -243,7 +519,11 @@ function closeOverlays() {
   waiting = null
   dragging = false
   panel = null
+  trail = []
+  $('folder').hidden = true
   $('panel').hidden = true
+  $('speak').hidden = true
+  $('chat').hidden = true
   $('mixer').hidden = true
   $('confirm').hidden = true
 }
@@ -286,6 +566,13 @@ function dismiss() {
 }
 
 $('done').onclick = closeOverlays
+$('hush').onclick = closeOverlays
+$('leave').onclick = closeOverlays
+$('saying').onsubmit = event => {
+  event.preventDefault()
+  const text = $('words').value.trim()
+  if (text) send({ type: 'say', text })
+}
 $('close').onclick = closeOverlays
 $('no').onclick = dismiss
 $('yes').onclick = () => {
@@ -318,17 +605,84 @@ function paintRunning() {
   document.querySelectorAll('[data-loop]').forEach(key => key.classList.toggle('looping', loops.includes(key.dataset.loop)))
 }
 
+function paintToggles() {
+  document.querySelectorAll('[data-toggle]').forEach(key => {
+    const on = toggles.includes(`${key.dataset.page}:${key.dataset.slot}`)
+    const { icon, color, onIcon, onColor, opacity } = key.look
+    key.classList.toggle('on', on)
+    const face = key.querySelector('b')
+    if (face && !face.dataset.stat) face.textContent = on && onIcon ? onIcon : icon
+    paintTint(key, on && onColor ? onColor : color, opacity)
+  })
+}
+
+let watchTimer = 0
+
+function stopwatchText(ms, precision) {
+  const places = { s: 0, cs: 2, ms: 3 }[precision] ?? 3
+  const total = Math.max(0, Math.floor(ms))
+  const seconds = Math.floor(total / 1000)
+  const h = Math.floor(seconds / 3600)
+  const pad = n => String(n).padStart(2, '0')
+  const base = `${h ? `${h}:` : ''}${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`
+  return places ? `${base}.${String(total % 1000).padStart(3, '0').slice(0, places)}` : base
+}
+
+function tickWatches() {
+  const live = document.querySelectorAll('[data-run="1"]')
+  live.forEach(node => { node.textContent = stopwatchText(Number(node.dataset.ms) + performance.now() - Number(node.dataset.at), node.dataset.precision) })
+  if (!live.length && watchTimer) {
+    clearInterval(watchTimer)
+    watchTimer = 0
+  }
+  return live.length
+}
+
+function animate() {
+  if (tickWatches() && !watchTimer) watchTimer = setInterval(tickWatches, 30)
+}
+
+function paintTimers() {
+  document.querySelectorAll('[data-timer]').forEach(node => {
+    const value = timerValues[node.dataset.timer]
+    if (!value) return
+    const key = node.closest('.key')
+    node.textContent = value.text
+    node.classList.toggle('long', value.text.length > 5)
+    if (value.ms !== undefined) {
+      node.dataset.ms = value.ms
+      node.dataset.at = performance.now()
+      node.dataset.precision = value.precision
+      node.dataset.run = value.status === 'running' ? '1' : ''
+    }
+    key.classList.toggle('running', value.status === 'running')
+    key.classList.toggle('looping', value.status === 'paused')
+    key.classList.toggle('active', value.status === 'done')
+  })
+  animate()
+}
+
+function paintLevels() {
+  document.querySelectorAll('.fader').forEach(key => {
+    const value = levels[key.dataset.level]
+    if (value === undefined) return
+    key.style.setProperty('--v', `${value}%`)
+    key.querySelector('em').textContent = `${value}%`
+    key.dataset.painted = String(value)
+  })
+}
+
 function paintStats() {
   document.querySelectorAll('[data-stat]').forEach(node => {
     const value = stats[node.dataset.stat]
     if (value === undefined) return
     node.textContent = value
-    node.classList.toggle('long', value.length > 5)
+    node.classList.toggle('long', value.length > 5 || (value.length > 3 && /\p{Extended_Pictographic}/u.test(value)))
   })
 }
 
 function paintDiscord() {
-  document.querySelectorAll('[data-watch]').forEach(key => key.classList.toggle('active', ({ ...discord, ...microphone, recording })[key.dataset.watch] === true))
+  document.querySelectorAll('[data-watch]').forEach(key => key.classList.toggle('active', ({ ...discord, ...microphone, recording, [`voice:${voice}`]: true })[key.dataset.watch] === true))
 }
 
 function paintDots() {
@@ -341,10 +695,19 @@ $('pair').onsubmit = event => {
   send({ type: 'pair', pin: $('pin').value.trim(), name })
 }
 
+$('locked').onsubmit = event => {
+  event.preventDefault()
+  const pin = $('code').value.trim()
+  $('code').value = ''
+  if (pin) send({ type: 'unlock', pin })
+}
+
 pages.onscroll = paintDots
 window.addEventListener('resize', () => !$('deck').hidden && draw())
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && socket.readyState === 1 && token) send({ type: 'auth', token })
+  if (document.hidden) return send({ type: 'away' })
+  send({ type: 'back' })
+  if (socket.readyState === 1 && token) send({ type: 'auth', token })
 })
 
 connect()

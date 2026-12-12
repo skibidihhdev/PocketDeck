@@ -83,7 +83,8 @@ async function clipsView() {
         }),
         clip.folder && button('Use default folder', async () => { clip.folder = ''; await flush(); render() })),
       choose('Keyboard shortcut to save a clip', 'hotkey', clipHotkeys, false),
-      check('Show a Windows notification when a clip is saved', 'notify')))
+      check('Show a Windows notification when a clip is saved', 'notify')),
+    await savedClipsCard())
 }
 
 function clipChanged(info) {
@@ -93,4 +94,73 @@ function clipChanged(info) {
   line.textContent = clipStatusText(info)
   const box = line.parentElement.querySelector('input')
   box.checked = info.enabled
+}
+
+async function savedClipsCard() {
+  const clips = await window.deck.clipList()
+  const holder = el('div')
+  const when = time => new Date(time).toLocaleString()
+
+  const edit = clip => {
+    const video = el('video', { src: clip.url, controls: true, className: 'trimmer' })
+    const range = { from: 0, to: 0 }
+    let stopAt = 0
+    const label = el('p', { className: 'muted' })
+    const show = () => { label.textContent = `Keep ${range.from.toFixed(1)} s to ${range.to.toFixed(1)} s (${Math.max(range.to - range.from, 0).toFixed(1)} s)` }
+    const slider = key => {
+      const node = el('input', { type: 'range', min: 0, step: 0.1, value: 0 })
+      node.oninput = () => {
+        range[key] = Number(node.value)
+        stopAt = 0
+        video.pause()
+        video.currentTime = range[key]
+        show()
+      }
+      return node
+    }
+    const from = slider('from')
+    const to = slider('to')
+    video.onloadedmetadata = () => {
+      from.max = to.max = video.duration
+      to.value = range.to = video.duration
+      show()
+    }
+    video.ontimeupdate = () => {
+      if (stopAt && video.currentTime >= stopAt) {
+        stopAt = 0
+        video.pause()
+      }
+    }
+    holder.replaceChildren(el('div', { className: 'step' },
+      el('strong', { textContent: clip.name }),
+      video,
+      field('Start', from),
+      field('End', to),
+      label,
+      el('div', { className: 'row' },
+        button('Play selection', () => {
+          video.currentTime = range.from
+          stopAt = range.to
+          video.play()
+        }),
+        button('Save trimmed copy', async () => {
+          const result = await window.deck.clipTrim(clip.name, range.from, range.to)
+          if (result.error) return toast(result.error)
+          toast(`Saved ${result.name}`)
+          render()
+        }, 'primary'),
+        button('Close', () => holder.replaceChildren())),
+      el('p', { className: 'muted', textContent: 'The start moves back to the nearest key frame, so a trimmed clip can begin up to 2 seconds early. The original is kept.' })))
+    holder.scrollIntoView({ block: 'nearest' })
+  }
+
+  return el('div', { className: 'card' },
+    el('strong', { textContent: 'Saved clips' }),
+    holder,
+    clips.length
+      ? clips.map(clip => el('div', { className: 'item' },
+          el('span', { textContent: `${clip.name} · ${Math.round(clip.size / 1e6)} MB`, title: when(clip.time) }),
+          button('Trim', () => edit(clip)),
+          button('Show', () => window.deck.clipReveal(clip.name))))
+      : el('p', { className: 'muted', textContent: 'No clips yet.' }))
 }

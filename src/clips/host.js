@@ -17,7 +17,7 @@ function createClipHost({ onFailed, onChunk }) {
       const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
       const id = wanted.monitor || String(screen.getPrimaryDisplay().id)
       const video = sources.find(s => s.display_id === id) || sources[0]
-      callback(wanted.pcSound ? { video, audio: 'loopback' } : { video })
+      callback(wanted.pcSound && process.platform === 'win32' ? { video, audio: 'loopback' } : { video })
     } catch {
       callback({})
     }

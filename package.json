@@ -1,14 +1,20 @@
 {
   "name": "pocketdeck",
   "productName": "PocketDeck",
-  "version": "0.4.1",
+  "version": "1.0.0",
   "description": "Turn your phone or tablet into a deck for your PC",
-  "author": "PocketDeck",
+  "author": {
+    "name": "PocketDeck",
+    "email": "pocketdeck@users.noreply.github.com"
+  },
   "private": true,
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win"
+    "build": "electron-builder --win",
+    "build:win": "electron-builder --win",
+    "build:mac": "electron-builder --mac",
+    "build:linux": "electron-builder --linux"
   },
   "dependencies": {
     "qrcode": "^1.5.4",
@@ -42,7 +48,60 @@
     "nsis": {
       "oneClick": false,
       "perMachine": true,
-      "include": "build/installer.nsh"
-    }
-  }
+      "include": "build/installer.nsh",
+      "artifactName": "PocketDeck Setup ${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.png",
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "PocketDeck uses this to press keys, change the volume and open apps for you.",
+        "NSMicrophoneUsageDescription": "PocketDeck can mute or unmute your microphone."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "maintainer": "PocketDeck <pocketdeck@users.noreply.github.com>",
+      "synopsis": "Turn your phone or tablet into a deck for your PC",
+      "executableName": "pocketdeck",
+      "syncDesktopName": true
+    },
+    "deb": {
+      "depends": [
+        "xdotool",
+        "pulseaudio-utils",
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ]
+    },
+    "artifactName": "PocketDeck-${version}-${os}-${arch}.${ext}",
+    "publish": null
+  },
+  "homepage": "https://github.com/skibidihhdev/PocketDeck",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/skibidihhdev/PocketDeck.git"
+  },
+  "desktopName": "pocketdeck.desktop"
 }

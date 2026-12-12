@@ -40,7 +40,7 @@ header { position: relative; z-index: 1; display: flex; flex-direction: column; 
 .brand img { width: 38px; height: 38px; }
 .brand strong { display: block; font-size: 16px; letter-spacing: -.01em; }
 .brand small { display: block; color: var(--muted); font-size: 12px; }
-nav { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; }
+nav { display: flex; flex-direction: column; gap: 2px; overflow: hidden auto; min-height: 0; }
 nav button { position: relative; display: flex; align-items: center; gap: 11px; flex-shrink: 0; padding: 9px 12px; text-align: left; background: transparent; border-color: transparent; color: var(--text-2); font-size: 13.5px; font-weight: 550;
   transition: background .25s ease, color .2s ease, transform .35s var(--spring); }
 nav button:hover { background: var(--accent-soft); border-color: transparent; color: var(--text-strong); transform: translateX(3px); }
@@ -150,3 +150,13 @@ main.entering .card:nth-child(n+4) { animation-delay: 180ms; }
 .choice small { color: var(--muted); }
 .preview { width: 100%; height: 44px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { body::before, body::after, main.entering * { animation: none !important; } }
+.row.wrap { flex-wrap: wrap; }
+.meter { position: relative; height: 10px; flex-shrink: 0; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--muted); }
+.meter.loud i { background: var(--success); }
+.meter em { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); }
+.item input[type=checkbox] { flex: 0 0 auto; }
+.trimmer { width: 100%; max-height: 320px; border-radius: var(--radius); background: #000; }
+
+.game { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+#update { background: var(--blue); border-color: var(--blue); color: #fff; }

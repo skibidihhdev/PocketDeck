@@ -92,6 +92,44 @@ public class AudioApp {
 }
 
 public static class Mixer {
+  class Ducked { public ISimpleAudioVolume Volume; public float Original; public float Lowered; }
+  static List<Ducked> ducked = new List<Ducked>();
+
+  public static void Unduck() {
+    var restore = new List<Ducked>();
+    foreach (var entry in ducked) {
+      try {
+        float level;
+        entry.Volume.GetMasterVolume(out level);
+        if (Math.Abs(level - entry.Lowered) < 0.02f) restore.Add(entry);
+      } catch (Exception) { }
+    }
+    Guid context = Guid.Empty;
+    foreach (var entry in restore) {
+      try { entry.Volume.SetMasterVolume(entry.Original, ref context); } catch (Exception) { }
+    }
+    ducked.Clear();
+  }
+
+  public static void Duck(int keep, string[] except) {
+    Unduck();
+    var skip = new List<string>(new string[] { "pocketdeck", "electron" });
+    foreach (var name in except) skip.Add(name.ToLowerInvariant());
+    float share = Math.Max(0, Math.Min(100, keep)) / 100f;
+    foreach (var session in Sessions()) {
+      if (skip.Contains(session.Key)) continue;
+      try {
+        float level;
+        session.Value.GetMasterVolume(out level);
+        ducked.Add(new Ducked { Volume = session.Value, Original = level, Lowered = level * share });
+      } catch (Exception) { }
+    }
+    Guid context = Guid.Empty;
+    foreach (var entry in ducked) {
+      try { entry.Volume.SetMasterVolume(entry.Lowered, ref context); } catch (Exception) { }
+    }
+  }
+
   static IMMDeviceEnumerator Devices() { return (IMMDeviceEnumerator)new DeviceEnumeratorClass(); }
 
   static object Activate(IMMDevice device, Type type) {
@@ -183,6 +221,22 @@ public static class Mixer {
     return target;
   }
 
+  public static int MicLevel() {
+    var microphones = Microphones(true);
+    if (microphones.Count == 0) return -1;
+    float level;
+    microphones[0].GetMasterVolumeLevelScalar(out level);
+    return (int)Math.Round(level * 100);
+  }
+
+  public static void SetMicLevel(int volume) {
+    var microphones = Microphones(true);
+    if (microphones.Count == 0) throw new Exception("No microphone was found");
+    Guid context = Guid.Empty;
+    float scalar = Math.Max(0, Math.Min(100, volume)) / 100f;
+    foreach (var microphone in microphones) microphone.SetMasterVolumeLevelScalar(scalar, ref context);
+  }
+
   public static AudioApp[] List() {
     var apps = new List<AudioApp>();
     var master = Master();
@@ -257,6 +311,15 @@ public static class DeckWindows {
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out RECT rect, int size);
 
   public static void Prepare() { SetProcessDPIAware(); }
+
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+
+  public static int FrontProcess() {
+    IntPtr window = GetForegroundWindow();
+    uint process = 0;
+    if (window != IntPtr.Zero) GetWindowThreadProcessId(window, out process);
+    return (int)process;
+  }
 
   public static IntPtr Active() {
     IntPtr window = GetForegroundWindow();
@@ -345,6 +408,27 @@ function Initialize-Mixer {
   }
 }
 
+function Get-Synthesizer {
+  Add-Type -AssemblyName System.Speech
+  New-Object System.Speech.Synthesis.SpeechSynthesizer
+}
+
+function Get-Voices {
+  $synthesizer = Get-Synthesizer
+  try { @($synthesizer.GetInstalledVoices() | Where-Object { $_.Enabled } | ForEach-Object { $_.VoiceInfo.Name }) }
+  finally { $synthesizer.Dispose() }
+}
+
+function Save-Speech($options) {
+  $synthesizer = Get-Synthesizer
+  try {
+    if ($options.voice) { try { $synthesizer.SelectVoice([string]$options.voice) } catch { } }
+    $synthesizer.Rate = [int]$options.rate
+    $synthesizer.SetOutputToWaveFile([string]$options.path)
+    $synthesizer.Speak([string]$options.text)
+  } finally { $synthesizer.Dispose() }
+}
+
 function Get-Traffic {
   $received = [long]0
   $sent = [long]0
@@ -369,7 +453,18 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         Initialize-Mixer
         [Mixer]::Set([string]$request.args.name, [int]$request.args.volume, [int]$request.args.delta, [string]$request.args.mute)
       }
+      'duck' {
+        if ($request.args.on) {
+          Initialize-Mixer
+          [Mixer]::Duck([int]$request.args.keep, [string[]]@($request.args.except | Where-Object { $_ }))
+        } elseif ($script:ready) { [Mixer]::Unduck() }
+        else { Initialize-Mixer }
+      }
+      'voices' { $data = @(Get-Voices) }
+      'speak' { Save-Speech $request.args }
       'micState' { Initialize-Mixer; $data = @{ all = [Mixer]::Muted($false); voice = [Mixer]::Muted($true) } }
+      'micLevel' { Initialize-Mixer; $data = [Mixer]::MicLevel() }
+      'micLevelSet' { Initialize-Mixer; [Mixer]::SetMicLevel([int]$request.args.volume) }
       'micSet' { Initialize-Mixer; $data = [Mixer]::SetMicrophones([string]$request.args.mode, [bool]$request.args.voice) }
       'processes' { $data = @(Get-OpenApps) }
       'running' { $data = @($request.args.names | Where-Object { (Get-App $_).Count -gt 0 }) }
@@ -385,6 +480,11 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       }
       'window' { Set-DeckWindow $request.args }
       'windowCheck' { Initialize-Windows }
+      'front' {
+        Initialize-Windows
+        $front = [DeckWindows]::FrontProcess()
+        if ($front) { $data = (Get-Process -Id $front).ProcessName.ToLowerInvariant() }
+      }
       'sleep' {
         Add-Type -AssemblyName System.Windows.Forms
         [void][Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)
@@ -397,3 +497,5 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
   }
   [Console]::Out.WriteLine((ConvertTo-Json -InputObject $response -Compress -Depth 5))
 }
+
+if ($script:ready) { [Mixer]::Unduck() }

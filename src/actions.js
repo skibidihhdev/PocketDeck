@@ -26,7 +26,7 @@ const wait = (ms, signal) => new Promise(resolve => {
 
 const within = (value, min, max) => Math.min(Math.max(Number(value) || 0, min), max)
 
-function createActions({ store, notify, showPage, onLoops = () => {}, onMic = () => {}, clips, onError = () => {}, system, takeScreenshot, discord, keyboard, openTarget, playSound, stopSounds }) {
+function createActions({ store, notify, showPage, onLoops = () => {}, onMic = () => {}, clips, onError = () => {}, timers = { run: () => {} }, info = { check: async () => {} }, system, takeScreenshot, discord, keyboard, openTarget, playSound, stopSounds, voice, speech, spotify }) {
   const loops = new Map()
   const changed = () => onLoops([...loops.keys()])
 
@@ -94,8 +94,19 @@ function createActions({ store, notify, showPage, onLoops = () => {}, onMic = ()
       return playSound(sound)
     },
     stopsounds: () => stopSounds(),
+    voice: a => voice.toggle(a.preset),
+    speak: a => speech.say(a),
+    tts: () => {},
+    spotify: a => spotify.run(a),
+    chat: () => {},
+    obsview: () => {},
     discord: a => discord.run(a),
     mixer: () => {},
+    folder: () => {},
+    timer: a => timers.run(a, a.command === 'reset' ? 'reset' : 'toggle'),
+    weather: a => info.check(a),
+    status: a => info.check(a),
+    slider: () => {},
     mic: async a => {
       const mode = ['on', 'off'].includes(a.command) ? a.command : 'toggle'
       await system.micSet(mode, a.scope === 'voice')

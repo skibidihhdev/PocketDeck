@@ -10,11 +10,11 @@ const locations = () => [
 ]
 
 function queryNvidia() {
-  const program = locations().find(file => fs.existsSync(file))
+  const program = process.platform === 'win32' ? locations().find(file => fs.existsSync(file)) : 'nvidia-smi'
   if (!program) return Promise.reject(new Error('The NVIDIA tool was not found'))
   return new Promise((resolve, reject) => {
     execFile(program, ['--query-gpu=utilization.gpu,temperature.gpu', '--format=csv,noheader,nounits'], { windowsHide: true, timeout: 4000 },
-      (error, output) => error ? reject(new Error('The NVIDIA tool did not answer')) : resolve(output))
+      (error, output) => error ? reject(new Error(error.code === 'ENOENT' ? 'The NVIDIA tool was not found' : 'The NVIDIA tool did not answer')) : resolve(output))
   })
 }
 
@@ -27,16 +27,18 @@ function parseNvidia(output) {
 }
 
 function echoTime(host) {
-  if (process.platform !== 'win32' || !/^[\w.:-]+$/.test(host) || host.startsWith('-')) return Promise.resolve(null)
-  const program = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ping.exe')
+  if (!/^[\w.:-]+$/.test(host) || host.startsWith('-')) return Promise.resolve(null)
+  const win = process.platform === 'win32'
+  const program = win ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ping.exe') : 'ping'
+  const args = win ? ['-n', '1', '-w', '1500', host] : ['-c', '1', '-W', process.platform === 'darwin' ? '1500' : '2', host]
   return new Promise(resolve => {
-    execFile(program, ['-n', '1', '-w', '1500', host], { windowsHide: true, timeout: 4000 }, (error, output) => resolve(error ? null : parsePing(output)))
+    execFile(program, args, { windowsHide: true, timeout: 4000 }, (error, output) => resolve(error ? null : parsePing(output)))
   })
 }
 
 function parsePing(output) {
-  const match = /[=<]\s*(\d+)\s*ms/i.exec(String(output))
-  return match ? Number(match[1]) : null
+  const match = /[=<]\s*(\d+(?:\.\d+)?)\s*ms/i.exec(String(output))
+  return match ? Math.round(Number(match[1])) : null
 }
 
 async function pingTime(host) {
