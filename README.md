@@ -6,9 +6,19 @@ Turn your iPhone or iPad into a control deck for your Windows PC. PocketDeck run
 
 ## Features
 
+- Toggle keys that remember on/off (own icon and color), hold and double-tap actions, folders and volume/microphone sliders
+- Timer keys (countdown, stopwatch with milliseconds, Pomodoro), a weather key and status keys (website up or down, first line of a text file)
 - Adjustable button grid with pages, large keys, pictures, looping GIFs and page backgrounds
 - Open apps, files and websites, hotkeys, text and media controls
 - Soundboard with a volume per sound, optional virtual microphone
+- Spotify now playing with play, skip and like
+- Twitch and YouTube chat on your iPad
+- Clip trimming and automatic clips
+- OBS preview and status keys
+- Voice effects (deep, high, robot, echo, reverb, radio) and your own saved voices
+- Ducking: other apps get quieter while you talk
+- Sound packs, adding sounds from a direct link, PC shortcuts for sounds
+- Text to speech with Windows voices, from a saved key or typed on the iPad
 - Volume mixer for individual apps
 - System-wide microphone mute for all apps
 - Animated digital clock keys with timezone support
@@ -22,17 +32,45 @@ Turn your iPhone or iPad into a control deck for your Windows PC. PocketDeck run
 - Screenshots and power controls
 - Macros with keyboard, mouse, waits, conditions and repeats
 - Automations: app opened or closed, system limits, schedules, reminders and startup actions
+- Backup and restore, and sharing a page or the whole deck as a file
+- A page of its own for a game, shown while the game is in front
+- Device lock: approve new devices, unlock PIN, Lock button on the PC
+- Tells you when a new version is published
 
 ## Requirements
 
 | What | Needed for |
 |---|---|
-| Windows 10 or 11 (64-bit) | The PC app |
+| Windows 10 or 11 (64-bit), a Mac with macOS 12 or newer, or Linux (Ubuntu or Mint) | The PC app |
 | iPhone or iPad with Safari | The deck |
 | Both on the same home network | Connecting |
 | [Node.js](https://nodejs.org) LTS | Running or building from source |
 | NVIDIA graphics card (optional) | GPU values |
 | [VB-CABLE](https://vb-audio.com/Cable/) (optional) | Sounds through your microphone |
+
+## Mac and Linux
+
+The Mac and Linux apps cover the core of PocketDeck: pages and keys, hotkeys and typing, mouse, volume and microphone mute, apps, power, the system monitor, the soundboard, Spotify, chat, OBS, Discord, clips (video), backup, sharing, game pages and device lock.
+
+Not available yet on Mac and Linux: the volume of single apps, moving and resizing windows (Linux can focus and minimize), ducking, text to speech, voice effects and the PocketDeck microphone, and sound from your PC in clips. Holding a key and the middle mouse button or scrolling are not available on a Mac. Media keys on a Mac do not work; use the Spotify key or the volume key.
+
+### Linux (Ubuntu or Mint)
+
+1. Install the `.deb` from the releases page (`sudo apt install ./PocketDeck-1.0.0-linux-amd64.deb`). It installs `xdotool` and `pulseaudio-utils` for you. The `.AppImage` works too, but then run `sudo apt install xdotool pulseaudio-utils` yourself.
+2. **Keys, typing and the mouse only work on Xorg, not Wayland.** Linux Mint already uses Xorg. On Ubuntu, log out and choose **Ubuntu on Xorg** with the gear icon on the login screen. Global shortcuts (sound keys, Ctrl+Alt+F12) need Xorg as well.
+3. The AppImage may need `chmod +x PocketDeck-*.AppImage`. On Ubuntu 24.04 it may also need `sudo apt install libfuse2t64`.
+
+### Mac
+
+1. Open the `.dmg` and drag PocketDeck into Applications. The app is not signed. If macOS says it cannot be opened or is damaged, run `xattr -cr /Applications/PocketDeck.app` in Terminal, then open it again.
+2. In **System Settings > Privacy & Security** allow PocketDeck under **Accessibility** (for keys and typing), **Screen Recording** (for clips and screenshots) and **Automation** (for volume and apps). macOS asks the first time each is used.
+3. Optional: `brew install cliclick` to add mouse clicks.
+
+### Building the installers with GitHub
+
+Upload the project to your repository. In **Actions > Build installers > Run workflow** GitHub builds the Windows, Mac and Linux installers and attaches them to the run. To publish them on the releases page, push a tag such as `v1.0.0` (`git tag v1.0.0` then `git push origin v1.0.0`). The update check in PocketDeck looks at that releases page.
+
+To build by hand on each system: `npm run build` (Windows), `npm run build:mac` (Mac) or `npm run build:linux` (Linux). A system can only build for itself.
 
 ## Installation
 
@@ -67,7 +105,7 @@ npm start
 npm run build
 ```
 
-Run `PocketDeck Setup 0.4.1.exe` from the `dist` folder. The installer is not code-signed, so Windows may show a warning. If you built it yourself, choose **More info > Run anyway**.
+Run `PocketDeck Setup 1.0.0.exe` from the `dist` folder. The installer is not code-signed, so Windows may show a warning. If you built it yourself, choose **More info > Run anyway**.
 
 ### 5. Allow it through the firewall
 
@@ -92,6 +130,52 @@ To keep the screen on, set **Settings > Display & Brightness > Auto-Lock** to **
 4. In Discord or your game, choose **CABLE Output** as the microphone.
 
 PocketDeck must stay running for others to hear you through this microphone.
+
+### Voice effects
+
+Set up the virtual microphone first and choose your real microphone. Pick a voice in the **Voice** tab or add a **Voice effect** key. Tick **Hear myself** with headphones to try it.
+
+### Ducking
+
+Turn it on in the **Voice** tab and set **Talking starts at** just above your background noise. Use headphones, or sound from your speakers can trigger it.
+
+### Spotify
+
+Needs Spotify Premium. Create an app at developer.spotify.com/dashboard, add the redirect URI `http://127.0.0.1:8767/spotify`, tick **Web API**, then paste the client ID in the **Stream** tab and press **Connect Spotify**.
+
+### Stream chat
+
+Enter your Twitch channel name in the **Stream** tab. No account or app is needed. For YouTube chat you also need a YouTube Data API key and the link to your live stream. Add a **Stream chat** key and make it larger to read messages on the key.
+
+### Auto clips
+
+Turn on clipping in the **Clips** tab, then choose triggers in the **Stream** tab. Raids and subs come from Twitch chat. Follows need a Twitch developer app (client type **Public**).
+
+### Trimming
+
+In the **Clips** tab, press **Trim** next to a clip. A trimmed copy is saved and the original is kept.
+
+### Backup and sharing
+
+**Settings > Backup** saves everything in one `.pdbackup` file. Passwords, sign-ins, the unlock PIN and paired devices are left out, so after moving to a new PC you pair and sign in again. Restoring replaces your deck; the old settings file is kept as `config.before-restore.json`.
+
+Share one page with **Share this page** (under **Buttons**, with no key selected) or everything with **Share whole deck**. The `.pdshare` file includes pictures and sounds. Importing adds pages and lists the keys that open files, type text or control power before you accept.
+
+### Game pages
+
+Under **Buttons**, with no key selected, enter the game's process name in **Show for a game**.
+
+### Device lock
+
+All three are off at first and are switched on under **Connect > Device lock**.
+
+### New versions
+
+PocketDeck checks the releases on GitHub and shows a button when a newer one is published. It never installs anything itself. Turn it off under **Settings > Updates**.
+
+### OBS keys
+
+Set the OBS connection in **Settings**, then add an **OBS preview and status** key.
 
 ### Discord
 
@@ -178,6 +262,10 @@ If the game runs as administrator, PocketDeck may need to as well. Some games bl
 - Turn off noise suppression there if sounds are cut off.
 - Turn off "Listen to this device" in Windows if your voice is doubled.
 
+### Apps stay quiet after ducking
+
+Raise them again in the Windows volume mixer. This should only happen if the PocketDeck helper was force closed while you were talking.
+
 ### The microphone stays muted
 
 The mute is a Windows setting and stays after PocketDeck closes. Press the key again, or unmute in **Settings > System > Sound**.
@@ -193,6 +281,10 @@ Recording runs all the time while clipping is on. Lower the resolution, frame ra
 ### An app is missing from the volume mixer
 
 It appears after it has played sound.
+
+### Keys do nothing on Linux
+
+You are probably on Wayland. Log out and choose **Ubuntu on Xorg** (see the Mac and Linux section). Also check that `xdotool` is installed.
 
 ### Close does not quit an app
 
@@ -225,3 +317,5 @@ Settings, sounds and pictures are stored in `%APPDATA%\PocketDeck`. Screenshots 
 - The Discord secret and OBS password are stored unencrypted in `%APPDATA%\PocketDeck\config.json`. Never share that file.
 - Clipboard history is off by default. When on, it can contain passwords.
 - Automations run without asking for confirmation.
+- The device lock does not encrypt the connection, so the unlock PIN can be read by someone watching your network.
+- Shared page files can run things on your PC. Import only files from people you trust.

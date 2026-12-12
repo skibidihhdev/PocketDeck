@@ -1,7 +1,7 @@
 const fs = require('fs')
 const path = require('path')
 
-const runnable = /\.(exe|com|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|msi|msc|scr|pif|reg|hta|cpl|jar|lnk|url)$/i
+const runnable = /\.(desktop|sh|command|app|appimage|exe|com|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|msi|msc|scr|pif|reg|hta|cpl|jar|lnk|url)$/i
 const skipped = /^(\.|node_modules$|\$|appdata$)/i
 const limit = 30000
 
@@ -12,7 +12,9 @@ async function walk(root, depth, keep, found) {
     if (found.length >= limit) return
     if (skipped.test(entry.name)) continue
     const full = path.join(root, entry.name)
-    if (entry.isDirectory()) {
+    if (entry.isDirectory() && /\.app$/i.test(entry.name) && keep(entry.name)) {
+      found.push({ name: entry.name, path: full })
+    } else if (entry.isDirectory()) {
       if (depth > 0) await walk(full, depth - 1, keep, found)
     } else if (entry.isFile() && keep(entry.name)) {
       found.push({ name: entry.name, path: full })
@@ -28,8 +30,8 @@ function createSearch({ store, appFolders, fileFolders, openFile, openUrl, maxAg
   async function build() {
     const apps = []
     const files = []
-    for (const folder of appFolders) await walk(folder, 4, name => /\.(lnk|url)$/i.test(name) && !/uninstall|deinstall/i.test(name), apps)
-    for (const folder of fileFolders) await walk(folder, 4, name => !/\.(lnk|ini|tmp)$/i.test(name), files)
+    for (const folder of appFolders) await walk(folder, 4, name => /\.(lnk|url|desktop|app)$/i.test(name) && !/uninstall|deinstall/i.test(name), apps)
+    for (const folder of fileFolders) await walk(folder, 4, name => !/\.(lnk|ini|tmp|desktop)$/i.test(name) && !/\.app$/i.test(name), files)
     index = [
       ...apps.map(a => ({ kind: 'app', name: path.parse(a.name).name, path: a.path })),
       ...files.map(f => ({ kind: 'file', name: f.name, path: f.path }))

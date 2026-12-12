@@ -22,10 +22,21 @@
     <input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="000000">
     <button>Connect</button>
   </form>
+  <form id="locked" hidden>
+    <img src="/icon.png" alt="">
+    <h1>Locked</h1>
+    <p id="why"></p>
+    <input id="code" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="PIN">
+    <button id="unlock">Unlock</button>
+  </form>
   <section id="deck" hidden>
     <div id="pages"></div>
     <nav id="dots"></nav>
   </section>
+  <div id="folder" hidden>
+    <header><button id="back">‹ Back</button><strong id="foldername"></strong></header>
+    <div id="folderpage"></div>
+  </div>
   <div id="confirm" class="overlay" hidden>
     <div class="sheet">
       <p id="question"></p>
@@ -43,6 +54,18 @@
       <div><strong id="title"></strong><button id="close">Done</button></div>
       <form id="finder" hidden><input id="query" type="search" placeholder="Apps, files or websites" autocomplete="off" autocorrect="off" autocapitalize="off"></form>
       <section id="rows"></section>
+    </div>
+  </div>
+  <div id="speak" class="overlay" hidden>
+    <div class="sheet">
+      <div><strong>Text to speech</strong><button id="hush">Done</button></div>
+      <form id="saying"><textarea id="words" rows="3" maxlength="500" placeholder="Type what your PC should say"></textarea><button>Speak</button></form>
+    </div>
+  </div>
+  <div id="chat" class="overlay" hidden>
+    <div class="sheet tall">
+      <div><strong>Stream chat</strong><button id="leave">Done</button></div>
+      <section id="messages" class="chatlist"></section>
     </div>
   </div>
   <div id="notice" class="overlay" hidden>

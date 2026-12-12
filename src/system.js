@@ -86,14 +86,20 @@ function createSystem({ start = launch, execute = run, timeout = 20000 } = {}) {
   return {
     name: appName,
     traffic: () => request('traffic'),
+    duck: ({ on, keep = 30, except = [] }) => request('duck', { on, keep, except }),
+    voices: async () => [await request('voices')].flat().filter(Boolean),
+    speak: options => request('speak', options),
     micState: () => request('micState'),
     micSet: (mode, voice) => request('micSet', { mode, voice }),
+    micLevel: () => request('micLevel'),
+    micLevelSet: volume => request('micLevelSet', { volume }),
     processes: async () => [await request('processes')].flat().filter(p => p && !protectedApps.includes(p.name)).sort((a, b) => b.memory - a.memory),
     running: async names => [await request('running', { names: names.map(appName) })].flat().filter(Boolean),
     closeApp: async name => request('close', { name: closable(name) }),
     killApp: async name => request('kill', { name: closable(name) }),
     window: async ({ name, ...options }) => request('window', { ...options, name: name ? appName(name) : '' }),
     windowCheck: () => request('windowCheck'),
+    front: () => request('front'),
     audioList: async () => [await request('audioList')].flat().filter(Boolean),
     audioSet: ({ name, volume = -1, delta = 0, mute = '' }) => request('audioSet', { name, volume, delta, mute }),
     power(command) {
@@ -103,7 +109,7 @@ function createSystem({ start = launch, execute = run, timeout = 20000 } = {}) {
     close() {
       const current = child
       drop(current, 'Closing')
-      current?.kill()
+      current?.stdin.end()
     }
   }
 }
