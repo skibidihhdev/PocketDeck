@@ -13,11 +13,20 @@ const defaults = () => ({
     micDevice: '',
     volume: 80,
     clipboard: { enabled: false },
+    voice: { presets: [] },
+    ducking: { enabled: false, amount: 70, threshold: -35, release: 800, except: '' },
+    tts: { voice: '', rate: 0 },
     clip: { enabled: true, length: 60, monitor: '', height: 1080, fps: 60, bitrate: 20, hardware: true, pcSound: true, pcVolume: 100, mic: true, micVolume: 100, micDevice: '', folder: '', hotkey: '', notify: true },
     search: { engine: 'https://www.google.com/search?q=' },
     monitor: { pingHost: '8.8.8.8' },
     discord: { clientId: '', clientSecret: '' },
-    obs: { host: '127.0.0.1', port: 4455, password: '' }
+    obs: { host: '127.0.0.1', port: 4455, password: '' },
+    spotify: { clientId: '' },
+    twitch: { channel: '', clientId: '' },
+    youtube: { apiKey: '', video: '', every: 8 },
+    lock: { approve: false, pin: false, button: false, again: 5 },
+    updates: { check: true },
+    autoclip: { enabled: false, events: { raid: true, sub: true, follow: true }, chatSpike: true, factor: 3, minimum: 15, delay: 10, cooldown: 90 }
   },
   pages: [{
     id: id(),
@@ -35,7 +44,8 @@ const defaults = () => ({
   library: [],
   rules: [],
   ruleLog: {},
-  devices: []
+  devices: [],
+  auth: {}
 })
 
 function createStore(dir) {
@@ -62,8 +72,25 @@ function createStore(dir) {
 
   return {
     get data() { return data },
+    file,
     save,
     soundPath: sound => path.join(soundDir, sound.file),
+    addSoundData(name, extension, bytes, volume) {
+      const soundId = id()
+      const sound = { id: soundId, name: String(name).slice(0, 80) || 'Sound', file: `${soundId}.${extension}` }
+      if (Number.isFinite(volume)) sound.volume = Math.round(Math.min(Math.max(volume, 0), 300))
+      fs.writeFileSync(path.join(soundDir, sound.file), bytes)
+      data.sounds.push(sound)
+      save()
+      return sound
+    },
+    setSoundHotkey(soundId, hotkey) {
+      const sound = data.sounds.find(s => s.id === soundId)
+      if (!sound) return
+      if (hotkey) sound.hotkey = hotkey
+      else delete sound.hotkey
+      save()
+    },
     addSound(source) {
       const soundId = id()
       const sound = { id: soundId, name: path.parse(source).name, file: soundId + path.extname(source).toLowerCase() }

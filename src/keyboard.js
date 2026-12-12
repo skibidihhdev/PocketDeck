@@ -38,6 +38,7 @@ function mouseLines({ command, x, y, at, amount }) {
 const scriptPath = () => path.join(__dirname, 'keyboard.ps1').replace('app.asar', 'app.asar.unpacked')
 
 function checkKeyboard() {
+  if (process.platform !== 'win32') return require('./unixkeys').checkUnixKeyboard()
   if (process.platform !== 'win32') return Promise.reject(new Error('This feature needs Windows'))
   return new Promise((resolve, reject) => {
     const child = execFile('powershell.exe', ['-NoProfile', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-File', scriptPath()], { windowsHide: true, timeout: 20000 },
@@ -47,6 +48,7 @@ function checkKeyboard() {
 }
 
 function createKeyboard() {
+  if (process.platform !== 'win32') return require('./unixkeys').createUnixKeyboard({ names: new Set(Object.keys(codes)) })
   let child = null
 
   const send = line => {
@@ -74,4 +76,4 @@ function createKeyboard() {
   }
 }
 
-module.exports = { createKeyboard, parseCombo, mouseLines, checkKeyboard }
+module.exports = { codes, createKeyboard, parseCombo, mouseLines, checkKeyboard }

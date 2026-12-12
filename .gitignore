@@ -1,6 +1,7 @@
 node_modules/
 dist/
-vendor/vbcable/
+vendor/vbcable/*
+!vendor/vbcable/.gitkeep
 config.json
 .env
 *.log
